@@ -4,8 +4,6 @@ from datetime import datetime
 from typing import Any
 
 from .load_parser import parse_load, normalize_kg
-
-logger = logging.getLogger(__name__)
 from .exercise_normalizer import (
     normalize_exercise_name,
     get_movement_pattern,
@@ -20,11 +18,13 @@ from .volume_calculator import (
     parse_time_duration,
 )
 
+logger = logging.getLogger(__name__)
+
 
 def extract_date_from_title(title: str) -> str | None:
     patterns = [
-        (r"(\d{4})[/\-](\d{1,2})[/\-](\d{1,2})", "ymd"),
-        (r"(\d{1,2})[/\-](\d{1,2})[/\-](\d{2,4})", "dmy"),
+        (r"(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})", "ymd"),
+        (r"(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})", "dmy"),
         (r"([A-Za-z]+)\s+(\d{1,2})[,\s]+(\d{4})", "mdy"),
     ]
 
@@ -176,43 +176,32 @@ def parse_post(post_data: dict[str, Any]) -> dict[str, Any]:
     session_date = extract_date_from_title(title) or extract_date_from_title(content) or ""
     session_type = extract_date_from_title(title)
 
-    lines = content.split("\n")
+    exercises = []
+
+    if "➕" in title:
+        parts = title.split("➕")
+        for part in parts[1:]:
+            ex_data = parse_exercise_line(part.strip())
+            if ex_data:
+                exercises.append(ex_data)
+
+    if not exercises:
+        lines = content.split("\n")
+        for line in lines:
+            line = line.strip()
+            if not line:
+                continue
+            ex_data = parse_exercise_line(line)
+            if ex_data:
+                exercises.append(ex_data)
+
     blocks = []
-    current_block = None
-    block_exercises = []
-
-    for line in lines:
-        line = line.strip()
-
-        if not line:
-            continue
-
-        label, block_type = detect_block_label(line)
-
-        if label or block_type:
-            if current_block and block_exercises:
-                blocks.append(
-                    {
-                        "label": current_block.get("label"),
-                        "type": current_block.get("type"),
-                        "exercises": block_exercises,
-                    }
-                )
-
-            current_block = {"label": label or block_type, "type": block_type or "mixed"}
-            block_exercises = []
-            continue
-
-        exercise_data = parse_exercise_line(line)
-        if exercise_data:
-            block_exercises.append(exercise_data)
-
-    if current_block and block_exercises:
+    if exercises:
         blocks.append(
             {
-                "label": current_block.get("label"),
-                "type": current_block.get("type"),
-                "exercises": block_exercises,
+                "label": "Main",
+                "type": "main",
+                "exercises": exercises,
             }
         )
 

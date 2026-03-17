@@ -3,7 +3,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'puppeteer-core';
+import puppeteer from 'puppeteer-core';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -36,7 +36,7 @@ function getArgs() {
 async function connectToChrome() {
   console.log(`Connecting to Chrome on port ${CHROME_PORT}...`);
 
-  const browser = await chromium.connect({
+  const browser = await puppeteer.connect({
     browserURL: `http://localhost:${CHROME_PORT}`,
   });
 
@@ -58,7 +58,7 @@ async function scrapePost(postUrl) {
 
     await page.waitForSelector('shreddit-post', { timeout: 10000 }).catch(() => {
       console.log('Waiting for post to load...');
-      return page.waitForTimeout(3000);
+      return new Promise((resolve) => setTimeout(resolve, 3000));
     });
 
     const postData = await page.evaluate(() => {
