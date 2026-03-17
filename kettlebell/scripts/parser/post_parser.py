@@ -164,6 +164,8 @@ def parse_exercise_line(line: str) -> dict[str, Any] | None:
             system_load, total_reps_num, include_in_volume
         ),
         "include_in_volume_calc": 1 if include_in_volume else 0,
+        "performance_outcome_raw": None,
+        "notes_raw": None,
     }
 
 

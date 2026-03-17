@@ -9,11 +9,12 @@ Usage:
     uv run training_cli.py exercises   # List all exercises
 """
 
+import logging
 import sqlite3
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
-from typing import Optional
+
 
 from rich.console import Console
 from rich.table import Table
@@ -26,7 +27,23 @@ app = typer.Typer(
 )
 console = Console()
 
-DB_PATH = Path(__file__).parent / "training.db"
+# Structured logger — emits to stderr so shell scripts can detect failures
+logging.basicConfig(
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    level=logging.WARNING,
+)
+logger = logging.getLogger("training_cli")
+
+DB_PATH = Path(__file__).parent.parent / "data" / "training.db"
+
+
+def _ensure_db_exists() -> None:
+    """Check that the database file exists."""
+    if not DB_PATH.exists():
+        console.print(f"[red]Error:[/red] Database not found at {DB_PATH}")
+        console.print("[yellow]Hint:[/yellow] Run database migrations first")
+        raise typer.Exit(1)
+
 
 # Constants for block types
 BLOCK_TYPE_MAIN = 1
@@ -39,6 +56,7 @@ WEEK_ID_DEFAULT = 1
 @contextmanager
 def get_connection():
     """Get database connection with automatic cleanup."""
+    _ensure_db_exists()
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
@@ -51,14 +69,17 @@ def get_connection():
 @contextmanager
 def get_transaction():
     """Get database connection with transaction support."""
+    _ensure_db_exists()
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
     try:
         yield conn
         conn.commit()
-    except Exception:
+        logger.debug("transaction committed successfully")
+    except Exception as exc:
         conn.rollback()
+        logger.error("transaction rolled back due to error: %s", exc)
         raise
     finally:
         conn.close()
@@ -70,13 +91,31 @@ def validate_day_number(day_number: int) -> None:
         raise typer.BadParameter("Day number must be between 1 and 7")
 
 
+def validate_week_id(week_id: int) -> int:
+    """Validate week ID is in valid range (1-26 for A-Z)."""
+    if not 1 <= week_id <= 26:
+        raise typer.BadParameter("Week ID must be between 1 and 26")
+    return week_id
+
+
+def _normalize_day_type(day_type: str | None) -> str:
+    """Normalize day_type to lowercase for consistent comparison."""
+    return (day_type or "").lower()
+
+
 @app.command()
-def week(week_id: int = typer.Option(WEEK_ID_DEFAULT, "--week", "-w", help="Week template ID")) -> None:
+def week(
+    week_id: int = typer.Option(
+        WEEK_ID_DEFAULT, "--week", "-w", help="Week template ID"
+    ),
+) -> None:
     """Show week schedule with training types."""
+    validate_week_id(week_id)
     with get_connection() as conn:
         cursor = conn.cursor()
 
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT d.day_number, d.day_type,
                    COALESCE(t.name, 'Rest') as training_type,
                    d.notes
@@ -84,7 +123,9 @@ def week(week_id: int = typer.Option(WEEK_ID_DEFAULT, "--week", "-w", help="Week
             LEFT JOIN training_types t ON d.training_type_id = t.id
             WHERE d.week_template_id = ?
             ORDER BY d.day_number
-        """, (week_id,))
+        """,
+            (week_id,),
+        )
 
         rows = cursor.fetchall()
 
@@ -95,7 +136,8 @@ def week(week_id: int = typer.Option(WEEK_ID_DEFAULT, "--week", "-w", help="Week
     table.add_column("Notes", style="dim")
 
     for row in rows:
-        day_type_style = "bold green" if row["day_type"] == "work" else "dim"
+        day_type = _normalize_day_type(row["day_type"])
+        day_type_style = "bold green" if day_type == "work" else "dim"
         table.add_row(
             str(row["day_number"]),
             f"[{day_type_style}]{row['day_type']}[/{day_type_style}]",
@@ -109,44 +151,57 @@ def week(week_id: int = typer.Option(WEEK_ID_DEFAULT, "--week", "-w", help="Week
 @app.command()
 def day(
     day_number: int = typer.Argument(..., help="Day number (1-7)"),
-    week_id: int = typer.Option(WEEK_ID_DEFAULT, "--week", "-w", help="Week template ID"),
+    week_id: int = typer.Option(
+        WEEK_ID_DEFAULT, "--week", "-w", help="Week template ID"
+    ),
 ) -> None:
     """Show detailed workout for a specific day."""
     validate_day_number(day_number)
+    validate_week_id(week_id)
 
     with get_connection() as conn:
         cursor = conn.cursor()
 
         # Get day info
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT d.id, d.day_type, t.name as training_type, d.notes
             FROM day_templates d
             LEFT JOIN training_types t ON d.training_type_id = t.id
             WHERE d.week_template_id = ? AND d.day_number = ?
-        """, (week_id, day_number))
+        """,
+            (week_id, day_number),
+        )
 
         day_info = cursor.fetchone()
 
         if not day_info:
-            console.print(f"[red]Error:[/red] Day {day_number} not found in week {week_id}")
+            console.print(
+                f"[red]Error:[/red] Day {day_number} not found in week {week_id}"
+            )
             raise typer.Exit(1)
 
-        if day_info["day_type"] == "rest":
-            console.print(Panel(
-                f"[dim]{day_info['notes'] or 'Rest day'}[/dim]",
-                title=f"[yellow]Day {day_number} - Rest[/yellow]",
-                border_style="yellow",
-            ))
+        if _normalize_day_type(day_info["day_type"]) == "rest":
+            console.print(
+                Panel(
+                    f"[dim]{day_info['notes'] or 'Rest day'}[/dim]",
+                    title=f"[yellow]Day {day_number} - Rest[/yellow]",
+                    border_style="yellow",
+                )
+            )
             return
 
-        console.print(Panel(
-            f"[dim]{day_info['notes'] or ''}[/dim]",
-            title=f"[green]Day {day_number} - {day_info['training_type']}[/green]",
-            border_style="green",
-        ))
+        console.print(
+            Panel(
+                f"[dim]{day_info['notes'] or ''}[/dim]",
+                title=f"[green]Day {day_number} - {day_info['training_type']}[/green]",
+                border_style="green",
+            )
+        )
 
         # Block A
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT e.name, bet.sets, bet.reps_per_set, bet.suggested_weight_kg,
                    bet.weight_is_per_kettlebell
             FROM block_exercise_templates bet
@@ -154,7 +209,9 @@ def day(
             JOIN day_block_templates dbt ON bet.day_block_template_id = dbt.id
             WHERE dbt.day_template_id = ? AND dbt.block_type_id = ?
             ORDER BY bet.sequence_order
-        """, (day_info["id"], BLOCK_TYPE_MAIN))
+        """,
+            (day_info["id"], BLOCK_TYPE_MAIN),
+        )
 
         block_a = cursor.fetchall()
 
@@ -172,19 +229,24 @@ def day(
                     weight_str = f"2x{weight_str}"
                 reps = row["sets"] * row["reps_per_set"]
                 total_reps += reps
-                table.add_row(row["name"], str(row["sets"]), str(row["reps_per_set"]), weight_str)
+                table.add_row(
+                    row["name"], str(row["sets"]), str(row["reps_per_set"]), weight_str
+                )
 
             console.print(table)
             console.print(f"[dim]Total Block A reps: {total_reps}[/dim]\n")
 
         # Accessory
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT e.name, bet.sets, bet.reps_per_set
             FROM block_exercise_templates bet
             JOIN exercises e ON bet.exercise_id = e.id
             JOIN day_block_templates dbt ON bet.day_block_template_id = dbt.id
             WHERE dbt.day_template_id = ? AND dbt.block_type_id = ?
-        """, (day_info["id"], BLOCK_TYPE_ACCESSORY))
+        """,
+            (day_info["id"], BLOCK_TYPE_ACCESSORY),
+        )
 
         accessory = cursor.fetchall()
 
@@ -196,13 +258,16 @@ def day(
 
             for row in accessory:
                 total = row["sets"] * row["reps_per_set"]
-                table.add_row(row["name"], f"{row['sets']}x{row['reps_per_set']}", str(total))
+                table.add_row(
+                    row["name"], f"{row['sets']}x{row['reps_per_set']}", str(total)
+                )
 
             console.print(table)
             console.print()
 
         # Block B (Finishers)
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT ft.subsection_code, ft.emphasis, e.name, ft.weight_kg,
                    ft.reps_per_side, ft.total_reps, ft.duration_seconds, ft.notes
             FROM finisher_templates ft
@@ -210,7 +275,9 @@ def day(
             JOIN day_block_templates dbt ON ft.day_block_template_id = dbt.id
             WHERE dbt.day_template_id = ? AND dbt.block_type_id = ?
             ORDER BY ft.sequence_order
-        """, (day_info["id"], BLOCK_TYPE_FINISHER))
+        """,
+            (day_info["id"], BLOCK_TYPE_FINISHER),
+        )
 
         finishers = cursor.fetchall()
 
@@ -248,19 +315,24 @@ def day(
 
 @app.command()
 def exercises(
-    category: str | None = typer.Option(None, "--category", "-c", help="Filter by category"),
+    category: str | None = typer.Option(
+        None, "--category", "-c", help="Filter by category"
+    ),
 ) -> None:
     """List all exercises in the catalog."""
     with get_connection() as conn:
         cursor = conn.cursor()
 
         if category:
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT name, category, equipment, weight_type, description
                 FROM exercises
                 WHERE category = ?
                 ORDER BY name
-            """, (category,))
+            """,
+                (category,),
+            )
         else:
             cursor.execute("""
                 SELECT name, category, equipment, weight_type, description
@@ -292,7 +364,9 @@ def exercises(
 @app.command()
 def log(
     day_number: int = typer.Argument(..., help="Day number (1-7)"),
-    energy: int = typer.Option(3, "--energy", "-e", help="Energy level 1-5", min=1, max=5),
+    energy: int = typer.Option(
+        3, "--energy", "-e", help="Energy level 1-5", min=1, max=5
+    ),
     notes: str = typer.Option("", "--notes", "-n", help="Session notes"),
 ) -> None:
     """Log a training session for today."""
@@ -303,10 +377,13 @@ def log(
             cursor = conn.cursor()
 
             # Get day template
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT id FROM day_templates
                 WHERE week_template_id = ? AND day_number = ?
-            """, (WEEK_ID_DEFAULT, day_number))
+            """,
+                (WEEK_ID_DEFAULT, day_number),
+            )
 
             day_template = cursor.fetchone()
 
@@ -316,34 +393,55 @@ def log(
 
             today = date.today().isoformat()
 
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO training_sessions (date, day_template_id, week_template_id, energy_level, notes)
                 VALUES (?, ?, ?, ?, ?)
-            """, (today, day_template["id"], WEEK_ID_DEFAULT, energy, notes))
+            """,
+                (today, day_template["id"], WEEK_ID_DEFAULT, energy, notes),
+            )
 
             session_id = cursor.lastrowid
 
-        console.print(f"[green]Session logged:[/green] Day {day_number} on {today} (ID: {session_id})")
+        console.print(
+            f"[green]Session logged:[/green] Day {day_number} on {today} (ID: {session_id})"
+        )
 
     except sqlite3.IntegrityError as e:
+        logger.error(
+            "integrity error while logging session (day=%d): %s", day_number, e
+        )
         console.print(f"[red]Database error:[/red] {e}")
+        raise typer.Exit(1)
+    except Exception as e:
+        logger.error(
+            "unexpected error while logging session (day=%d): %s", day_number, e
+        )
+        console.print(f"[red]Unexpected error:[/red] {e}")
         raise typer.Exit(1)
 
 
 @app.command()
-def history(limit: int = typer.Option(10, "--limit", "-l", help="Number of sessions", min=1, max=100)) -> None:
+def history(
+    limit: int = typer.Option(
+        10, "--limit", "-l", help="Number of sessions", min=1, max=100
+    ),
+) -> None:
     """Show recent training sessions."""
     with get_connection() as conn:
         cursor = conn.cursor()
 
-        cursor.execute("""
+        cursor.execute(
+            """
             SELECT s.id, s.date, d.day_number, t.name as training_type, s.energy_level, s.notes
             FROM training_sessions s
             JOIN day_templates d ON s.day_template_id = d.id
             LEFT JOIN training_types t ON d.training_type_id = t.id
             ORDER BY s.date DESC
             LIMIT ?
-        """, (limit,))
+        """,
+            (limit,),
+        )
 
         rows = cursor.fetchall()
 
@@ -360,7 +458,8 @@ def history(limit: int = typer.Option(10, "--limit", "-l", help="Number of sessi
     table.add_column("Notes", style="dim")
 
     for row in rows:
-        energy_bar = "●" * row["energy_level"] + "○" * (5 - row["energy_level"])
+        energy_level = row["energy_level"] or 3  # Default to 3 if NULL
+        energy_bar = "●" * energy_level + "○" * (5 - energy_level)
         table.add_row(
             str(row["id"]),
             row["date"],

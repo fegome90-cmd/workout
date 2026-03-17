@@ -13,7 +13,7 @@
 ## Applying Migrations
 
 ```bash
-for migration in migrations/*.sql; do
+for migration in infra/migrations/*.sql; do
     echo "Applying: $migration"
     sqlite3 training.db < "$migration" || exit 1
 done

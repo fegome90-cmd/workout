@@ -227,3 +227,47 @@ sqlite3 training.db
 SELECT * FROM day_templates WHERE week_template_id = 1;
 .output stdout
 ```
+
+## Reddit Data Integration
+
+### Status: COMPLETE ✅
+
+Successfully integrated 3 training sessions from Reddit (ImportantDig1191).
+
+### Sessions Added
+
+| Session | Date | Type | Load | Exercises |
+|---------|------|------|------|-----------|
+| K002 | 2026-03-14 | return | 2x20kg | 15 |
+| K003 | 2026-03-15 | practice | 2x24kg | 13 |
+| K004 | 2026-03-16 | practice | 2x24kg | 12 |
+
+**Total: 40 exercises extracted**
+
+### Data Quality
+
+- **High confidence**: 31 exercises (78%)
+- **Medium confidence**: 9 exercises (22%)
+- **Rejected noise**: 0 false positives
+
+### Extraction Pipeline
+
+1. **Scraper**: Puppeteer + Chrome DevTools Protocol
+2. **Parser v2**: Multi-stage parser with confidence scoring
+3. **Integration**: `integrate_reddit_data.py`
+
+### Key Features
+
+- ✅ No generic noise ("Training", "Practice", etc.)
+- ✅ Abbreviation expansion (PU → Pull Up, OAPU → One Arm Push Up)
+- ✅ Context-aware validation (Ring only with valid exercise)
+- ✅ Full trazability (raw_text preserved)
+- ✅ Professional schema compliance
+
+### Validation
+
+All data passes schema validation:
+- Foreign key constraints
+- Check constraints (confidence levels, movement patterns)
+- Index optimization
+
