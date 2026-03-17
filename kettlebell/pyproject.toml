@@ -1,0 +1,35 @@
+[project]
+name = "kettlebell-tracker"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "python-dotenv>=1.0.0",
+    "tenacity>=8.2.0",
+    "pydantic>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["python", "backend", "services", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+pretty = true
+namespace_packages = true
+exclude = ["^kettlebell/preview/"]
+
+[tool.pyrefly]
+project-includes = ["python/**/*.py", "backend/**/*.py", "services/**/*.py"]

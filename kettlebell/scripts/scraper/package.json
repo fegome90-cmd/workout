@@ -1,0 +1,13 @@
+{
+  "name": "reddit-scraper",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Scraper for Reddit workout posts",
+  "scripts": {
+    "scrape-profile": "node scrape-profile.js",
+    "scrape-post": "node scrape-post.js"
+  },
+  "dependencies": {
+    "puppeteer-core": "^23.11.1"
+  }
+}
