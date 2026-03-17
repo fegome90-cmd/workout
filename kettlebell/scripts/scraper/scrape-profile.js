@@ -76,7 +76,8 @@ async function scrapeProfile(profileUrl) {
     console.log('Scrolling to load more posts...');
     for (let i = 0; i < 5; i++) {
       await page.evaluate(() => window.scrollBy(0, 1000));
-      await page.waitForTimeout(1000);
+      const delay = 2000 + Math.random() * 1000;
+      await page.waitForTimeout(delay);
     }
 
     const posts = await page.evaluate(() => {

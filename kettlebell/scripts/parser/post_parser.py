@@ -1,9 +1,11 @@
+import logging
 import re
-import json
 from datetime import datetime
 from typing import Any
 
 from .load_parser import parse_load, normalize_kg
+
+logger = logging.getLogger(__name__)
 from .exercise_normalizer import (
     normalize_exercise_name,
     get_movement_pattern,
@@ -53,6 +55,7 @@ def extract_date_from_title(title: str) -> str | None:
             except (ValueError, IndexError):
                 pass
 
+    logger.warning(f"Could not parse date from title: {title[:50]}...")
     return None
 
 

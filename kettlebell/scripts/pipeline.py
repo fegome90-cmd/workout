@@ -3,6 +3,7 @@ import argparse
 import json
 import logging
 import sys
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,17 @@ from scripts.parser import parse_post
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def transaction(conn):
+    try:
+        conn.execute("BEGIN")
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10))
@@ -40,37 +52,38 @@ def process_post_to_db(conn, post: dict[str, Any], dry_run: bool = False) -> str
         logger.info(f"Post already processed: {reddit_url}")
         return None
 
-    session_id = insert_session(
-        conn,
-        session_date_raw=parsed.get("session_date_raw", ""),
-        session_type_raw=parsed.get("session_type_raw", "general"),
-        reddit_url=reddit_url,
-    )
-
-    logger.info(f"Inserted session: {session_id}")
-
-    for block_idx, block_data in enumerate(parsed.get("blocks", []), start=1):
-        block_label = block_data.get("label", f"Block {block_idx}")
-        block_type = block_data.get("type", "mixed")
-
-        block_id = insert_block(
+    with transaction(conn):
+        session_id = insert_session(
             conn,
-            session_id=session_id,
-            block_label_raw=block_label,
-            block_num=block_idx,
-            block_type=block_type,
+            session_date_raw=parsed.get("session_date_raw", ""),
+            session_type_raw=parsed.get("session_type_raw", "general"),
+            reddit_url=reddit_url,
         )
 
-        exercises = block_data.get("exercises", [])
-        for ex_idx, ex_data in enumerate(exercises, start=1):
-            ex_data["detail_id"] = generate_detail_id(block_id, ex_idx)
-            ex_data["session_id"] = session_id
-            ex_data["block_id"] = block_id
-            ex_data["exercise_order"] = ex_idx
+        logger.info(f"Inserted session: {session_id}")
 
-            insert_exercise(conn, ex_data)
+        for block_idx, block_data in enumerate(parsed.get("blocks", []), start=1):
+            block_label = block_data.get("label", f"Block {block_idx}")
+            block_type = block_data.get("type", "mixed")
 
-        logger.info(f"Block {block_idx}: {len(exercises)} exercises")
+            block_id = insert_block(
+                conn,
+                session_id=session_id,
+                block_label_raw=block_label,
+                block_num=block_idx,
+                block_type=block_type,
+            )
+
+            exercises = block_data.get("exercises", [])
+            for ex_idx, ex_data in enumerate(exercises, start=1):
+                ex_data["detail_id"] = generate_detail_id(block_id, ex_idx)
+                ex_data["session_id"] = session_id
+                ex_data["block_id"] = block_id
+                ex_data["exercise_order"] = ex_idx
+
+                insert_exercise(conn, ex_data)
+
+            logger.info(f"Block {block_idx}: {len(exercises)} exercises")
 
     return session_id
 

@@ -5,8 +5,7 @@ from typing import Any
 
 
 def generate_session_id(reddit_url: str) -> str:
-    """Generate a deterministic session ID from Reddit URL."""
-    hash_val = hashlib.md5(reddit_url.encode()).hexdigest()[:8]
+    hash_val = hashlib.sha256(reddit_url.encode()).hexdigest()[:16]
     return f"sess_{hash_val}"
 
 
