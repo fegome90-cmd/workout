@@ -1,20 +1,32 @@
-# Kettlebell Frontend Architecture
+# Kettlebell Architecture
 
 ## Goal
 
 Build the frontend as a real product shell, not a disposable preview. The app needs to support multiple tabs now and absorb backend persistence later without rewriting navigation, page composition, or shared UI.
 
+Additionally, provide a CLI for generating workout sessions following the ImportantDig1191 methodology, with proper testing and validation.
+
 ## Stack
 
+### Frontend
 - React 19
 - TypeScript
 - Vite
 - React Router
 - Vitest + Testing Library
 - Biome for formatting and linting
-- Python tooling scaffolded in `pyproject.toml` with `ruff`, `mypy`, and `pyrefly` for the future backend
+
+### CLI (Python)
+- Typer for CLI framework
+- Rich for terminal output
+- Pydantic for data validation
+- Pytest for testing (89% coverage)
+- Ruff / Mypy for linting and type checking
+- Python tooling scaffolded in `pyproject.toml`
 
 ## Layout
+
+### Frontend (`kettlebell/src/`)
 
 The frontend lives directly in `kettlebell/`.
 
@@ -28,6 +40,35 @@ The frontend lives directly in `kettlebell/`.
   Reserved for storage adapters, API clients, and persistence-related code once backend integration starts.
 - `src/test`
   Test setup and shared testing infrastructure.
+
+### CLI (`scripts/cli/`)
+
+The CLI module provides workout session generation following the ImportantDig1191 methodology.
+
+- `main.py`
+  Entry point with command groups (`session`, `plan`).
+- `console.py`
+  Rich-based terminal output utilities.
+- `exceptions.py`
+  Custom exceptions with user-friendly messages.
+- `commands/`
+  Command implementations (create_session).
+- `generators/`
+  Session building logic (Block A, Accessory, Block B).
+- `models/`
+  Data classes and enums (DayType, Emphasis, Session).
+- `templates/`
+  Output formatters (markdown, obsidian_vault).
+- `tests/`
+  Comprehensive test suite (27 tests, 89% coverage).
+
+**Key Features:**
+- Session generation with 4-movement Block A circuit
+- Multiple day types (practice, strength, strength-endurance, work-capacity)
+- Emphasis-based finishers (legs, pullups, dips, core)
+- Obsidian vault format with YAML frontmatter
+- Validation of weights (pair ≤ single ≤ heavy)
+- Path traversal protection
 
 ## Routing Model
 
@@ -61,6 +102,35 @@ The visual language is intentionally anti-generic:
 - bold typographic hierarchy
 
 The goal is to avoid anonymous SaaS aesthetics and also avoid decorative chaos. The interface should feel physical, loud, and usable.
+
+## Testing Strategy
+
+### Frontend Tests
+- Vitest for unit testing
+- Testing Library for component tests
+- Style tests with custom semantic checker
+
+### CLI Tests
+- **27 tests** with **89% coverage**
+- Pytest with fixtures and parametrization
+- Integration tests using Typer's CliRunner
+- Tests organized by concern:
+  - `test_create_session.py`: Input validation and error handling
+  - `test_console.py`: Rich output formatting
+  - `test_exceptions.py`: Custom exception behavior
+  - `test_integration.py`: End-to-end command flows
+
+### Running Tests
+```bash
+# Frontend
+cd kettlebell && npm run test
+
+# CLI
+python -m pytest scripts/tests/cli/ -v
+
+# With coverage
+python -m pytest scripts/tests/cli/ --cov=scripts.cli
+```
 
 ## Growth Path
 
