@@ -2,30 +2,23 @@
 
 import re
 from datetime import date
+
 from scripts.cli.models.session import Session
 
 
 def render_session_markdown(session: Session) -> str:
-    """Render a session as Markdown.
-
-    Args:
-        session: Complete validated session
-
-    Returns:
-        Markdown formatted string
-
-    Raises:
-        ValueError: If session is not complete.
-    """
-    if not session.is_complete():
-        raise ValueError("Cannot render incomplete session")
+    """Render a session as a simple markdown file."""
+    # Ensure blocks exist (already validated in Session.validate but Mypy needs hint)
+    assert session.block_a is not None
+    assert session.accessory is not None
+    assert session.block_b is not None
 
     block_a = session.block_a
     accessory = session.accessory
     block_b = session.block_b
 
-    # Calculate Block A totals
-    reps_per_round = sum(ex.reps for ex in block_a.exercises)
+    # Pre-calculate totals
+    reps_per_round = int(sum(ex.reps for ex in block_a.exercises))
     total_block_a_reps = reps_per_round * block_a.rounds
 
     # Block A lines

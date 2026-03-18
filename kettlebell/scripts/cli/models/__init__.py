@@ -1,6 +1,6 @@
 """Domain models for session generation."""
 
 from .enums import DayType, Emphasis
-from .session import Exercise, Session, Block
+from .session import Block, Exercise, Session
 
 __all__ = ["DayType", "Emphasis", "Exercise", "Session", "Block"]

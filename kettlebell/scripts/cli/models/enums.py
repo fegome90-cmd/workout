@@ -1,9 +1,9 @@
 """Enums para tipos de sesión y énfasis."""
 
-from enum import Enum
+from enum import StrEnum
 
 
-class DayType(str, Enum):
+class DayType(StrEnum):
     """Tipo de capacidad dominante del día."""
 
     PRACTICE = "practice"
@@ -13,7 +13,7 @@ class DayType(str, Enum):
     DAILY_WORK = "daily-work"
 
 
-class Emphasis(str, Enum):
+class Emphasis(StrEnum):
     """Énfasis principal del Block B."""
 
     LEGS = "legs"

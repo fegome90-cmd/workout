@@ -5,10 +5,19 @@ from typing import Annotated
 
 import typer
 
-from scripts.cli.models.enums import DayType, Emphasis
+from scripts.cli.console import (
+    console,
+    error,
+    info,
+    print_session_preview_table,
+    print_session_summary,
+    success,
+)
+from scripts.cli.exceptions import WeightValidationError
 from scripts.cli.generators.session_builder import build_session
+from scripts.cli.models.enums import DayType, Emphasis
 from scripts.cli.templates.markdown import render_session_markdown, slugify
-
+from scripts.cli.templates.obsidian_vault import render_vault_session
 
 # Maximum allowed title length to prevent abuse
 MAX_TITLE_LENGTH = 100
@@ -16,7 +25,7 @@ MAX_TITLE_LENGTH = 100
 
 def _validate_title(title: str) -> str:
     """Validate title for security concerns.
-    
+
     Raises:
         ValueError: If title contains path traversal or is too long.
     """
@@ -68,6 +77,25 @@ def create_session(
         bool,
         typer.Option("--overwrite", help="Sobrescribe si el archivo ya existe."),
     ] = False,
+    vault: Annotated[
+        bool,
+        typer.Option(
+            "--vault",
+            "-v",
+            help="Usar formato Obsidian vault completo (frontmatter, tablas, etc.).",
+        ),
+    ] = False,
+    vault_pos: Annotated[
+        str,
+        typer.Option(
+            "--vault-pos",
+            help="Posición en el vault en formato 'semana:dia' (ej: '1:1').",
+        ),
+    ] = "1:1",
+    preview: Annotated[
+        bool,
+        typer.Option("--preview", "-p", help="Mostrar vista previa sin guardar."),
+    ] = False,
 ) -> None:
     """Crea una rutina con la estructura del redditor.
 
@@ -77,8 +105,8 @@ def create_session(
     try:
         title = _validate_title(title)
     except ValueError as e:
-        typer.secho(f"Error en título: {e}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=1)
+        error(f"Título inválido: {e}")
+        raise typer.Exit(code=1) from e
 
     # Generate session
     try:
@@ -92,15 +120,44 @@ def create_session(
             rounds=rounds,
             rest_seconds=rest_seconds,
         )
+    except WeightValidationError as e:
+        error(str(e))
+        raise typer.Exit(code=1) from e
     except ValueError as e:
-        typer.secho(f"Error de validación: {e}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=1)
+        error(f"Validación: {e}")
+        raise typer.Exit(code=1) from e
     except Exception as e:
-        typer.secho(f"Error inesperado: {e}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=1)
+        error(f"Error inesperado: {e}")
+        raise typer.Exit(code=1) from e
+
+    # Show preview table
+    info(f"Generando sesión: {title}")
+    console.print()
+    console.print(print_session_preview_table(session))
+    console.print()
+    console.print(print_session_summary(session))
+    console.print()
+
+    # If preview mode, exit without saving
+    if preview:
+        info("Vista previa - no se guardó ningún archivo.")
+        return
 
     # Render markdown
-    markdown = render_session_markdown(session)
+    if vault:
+        try:
+            parts = vault_pos.split(":")
+            if len(parts) != 2:
+                raise ValueError(
+                    f"Formato esperado 'SEMANA:DIA', recibido: '{vault_pos}'"
+                )
+            week, day = int(parts[0]), int(parts[1])
+        except ValueError as e:
+            error(f"Formato de --vault-pos inválido: {e}")
+            raise typer.Exit(code=1) from e
+        markdown = render_vault_session(session, week=week, day=day)
+    else:
+        markdown = render_session_markdown(session)
 
     # Determine output path
     if output is None:
@@ -108,23 +165,17 @@ def create_session(
 
     # Check if exists
     if output.exists() and not overwrite:
-        typer.secho(
-            f"El archivo ya existe: {output}. Usa --overwrite para reemplazarlo.",
-            fg=typer.colors.RED,
-            err=True,
-        )
+        error(f"El archivo ya existe: {output}. Usa --overwrite para reemplazarlo.")
         raise typer.Exit(code=1)
 
     # Write file
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(markdown, encoding="utf-8")
 
-    typer.secho(f"✅ Rutina creada: {output}", fg=typer.colors.GREEN)
-    typer.secho(
-        f"   Block A: {session.block_a.rounds} rondas x {len(session.block_a.exercises)} ejercicios",
-        fg=typer.colors.BLUE,
-    )
-    typer.secho(
-        f"   Total: {session.total_volume()} reps",
-        fg=typer.colors.BLUE,
-    )
+    success(f"Rutina creada: {output}")
+    if session.block_a:
+        info(
+            f"Block A: {session.block_a.rounds} rondas × "
+            f"{len(session.block_a.exercises)} ejercicios"
+        )
+    info(f"Total: {session.total_volume()} reps")

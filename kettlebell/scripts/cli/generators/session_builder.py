@@ -1,10 +1,26 @@
 """Session builder orchestrator."""
 
+from scripts.cli.exceptions import WeightValidationError
+from scripts.cli.generators.accessory import generate_accessory
+from scripts.cli.generators.block_a import generate_block_a
+from scripts.cli.generators.block_b import generate_block_b
 from scripts.cli.models.enums import DayType, Emphasis
 from scripts.cli.models.session import Session
-from scripts.cli.generators.block_a import generate_block_a
-from scripts.cli.generators.accessory import generate_accessory
-from scripts.cli.generators.block_b import generate_block_b
+
+
+def _validate_weights(pair: int, single: int, heavy: int) -> None:
+    """Validate that weights follow logical progression.
+
+    Args:
+        pair: Weight for double kettlebell work
+        single: Weight for single kettlebell work
+        heavy: Weight for heavy squats/marches
+
+    Raises:
+        WeightValidationError: If weights don't follow pair <= single <= heavy
+    """
+    if not (pair <= single <= heavy):
+        raise WeightValidationError(pair=pair, single=single, heavy=heavy)
 
 
 def build_session(
@@ -35,6 +51,13 @@ def build_session(
     Raises:
         ValueError: If session structure is invalid
     """
+    # Validate weights progression
+    _validate_weights(
+        pair=pair_weight,
+        single=single_weight,
+        heavy=heavy_weight,
+    )
+
     session = Session(
         title=title,
         day_type=day_type,

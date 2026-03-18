@@ -4,22 +4,23 @@ from scripts.cli.models.enums import Emphasis
 from scripts.cli.models.session import Block, Exercise
 
 # Accessory exercises by emphasis
+# NOTE: Accessory should NOT duplicate Block B finishers
 ACCESSORY_TEMPLATES: dict[Emphasis, tuple[str, str]] = {
     Emphasis.LEGS: (
         "Pull-ups o Ring Rows",
         "5 x 4-6 o 25-30 reps totales",
     ),
     Emphasis.PULLUPS: (
-        "Pull-ups",
-        "5 x 4-6 o 25-30 reps totales",
-    ),
-    Emphasis.DIPS: (
-        "Ring Dips",
+        "Ring Dips o Push-ups",
         "5 x 5-8 o 25-40 reps totales",
     ),
+    Emphasis.DIPS: (
+        "Pull-ups o Chin-ups",
+        "5 x 4-6 o 25-30 reps totales",
+    ),
     Emphasis.CORE: (
-        "Ring Body Saw o Hollow Hold",
-        "4 x 8-12 o 4 x 20-40s",
+        "Pull-ups o Ring Rows",
+        "5 x 4-6 o 25-30 reps totales",
     ),
 }
 
