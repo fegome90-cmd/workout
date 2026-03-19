@@ -9,6 +9,8 @@
 | 005 | 005_timezone_docs.sql | Timezone documentation | ✅ |
 | 006 | 006_fk_constraints.sql | FK ON DELETE constraints | ✅ |
 | 007 | 007_data_quality.sql | Data quality triggers | ✅ |
+| 009 | 009_generator_tables.sql | Generator tables (muscle_groups, workout_presets) | ✅ |
+| 010 | 010_canonicalization_disciplined.sql | Disciplined exercise canonicalization (3-bucket) | ✅ |
 
 ## Applying Migrations
 
