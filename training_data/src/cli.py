@@ -154,6 +154,9 @@ def day(
     week_id: int = typer.Option(
         WEEK_ID_DEFAULT, "--week", "-w", help="Week template ID"
     ),
+    warmup: bool = typer.Option(
+        False, "--warmup", help="Show warm-up block before main work"
+    ),
 ) -> None:
     """Show detailed workout for a specific day."""
     validate_day_number(day_number)
@@ -199,6 +202,43 @@ def day(
             )
         )
 
+        # Warm-up block (optional, shown with --warmup flag)
+        if warmup:
+            cursor.execute(
+                """
+                SELECT e.name, wt.sets, wt.reps_per_set,
+                       wt.duration_seconds, wt.notes
+                FROM day_warmup_templates wt
+                JOIN exercises e ON wt.exercise_id = e.id
+                WHERE wt.day_template_id = ?
+                ORDER BY wt.sequence_order
+            """,
+                (day_info["id"],),
+            )
+
+            warmup_rows = cursor.fetchall()
+            if warmup_rows:
+                wtable = Table(title="Warm-up", border_style="dim")
+                wtable.add_column("Exercise", style="dim cyan")
+                wtable.add_column("Sets", style="dim yellow")
+                wtable.add_column("Detail", style="dim")
+                wtable.add_column("Notes", style="dim")
+
+                for wr in warmup_rows:
+                    sets = str(wr["sets"] or 1)
+                    if wr["reps_per_set"]:
+                        detail = f"{wr['reps_per_set']} reps"
+                    elif wr["duration_seconds"]:
+                        mins = wr["duration_seconds"] // 60
+                        secs = wr["duration_seconds"] % 60
+                        detail = f"{mins}:{secs:02d}" if mins else f"{secs}s"
+                    else:
+                        detail = "—"
+                    wtable.add_row(wr["name"], sets, detail, wr["notes"] or "")
+
+                console.print(wtable)
+                console.print()
+
         # Block A
         cursor.execute(
             """
@@ -224,8 +264,9 @@ def day(
 
             total_reps = 0
             for row in block_a:
-                weight_str = f"{row['suggested_weight_kg']:.0f}kg"
-                if row["weight_is_per_kettlebell"]:
+                w = row["suggested_weight_kg"]
+                weight_str = f"{w:.0f}kg" if w else "—"
+                if w and row["weight_is_per_kettlebell"]:
                     weight_str = f"2x{weight_str}"
                 reps = row["sets"] * row["reps_per_set"]
                 total_reps += reps

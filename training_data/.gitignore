@@ -1,0 +1,119 @@
+# Training Data Tracker - Gitignore
+# Basado en estándares Python y SQLite
+
+# =============================================================================
+# PYTHON
+# =============================================================================
+
+# Virtual environment
+.venv/
+venv/
+env/
+ENV/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Type checking
+.mypy_cache/
+.dmypy.json
+.dmypy.json
+.pytype/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Obsidian vault config (por carpeta)
+.obsidian/
+
+# =============================================================================
+# SQLITE - WAL MODE
+# =============================================================================
+
+# Root-level DB duplicate (canonical is data/training.db)
+/training.db
+
+# SQLite WAL files (efímeros, regenerados automáticamente)
+*.db-shm
+*.db-wal
+
+# =============================================================================
+# BACKUPS
+# =============================================================================
+
+# Database backups (generados automáticamente, no versionar)
+backups/*.db
+backups/*.db.backup.*
+
+# =============================================================================
+# LOGS Y DATOS TEMPORALES
+# =============================================================================
+
+*.log
+*.tmp
+*.temp
+*.bak
+*.dump
+*.debug
+
+# =============================================================================
+# EJECUCIÓN Y PLANES (LOCALES)
+# =============================================================================
+
+# Sistema de ejecución por fases (solo documentación, no estado)
+.pi/execution/*.completed
+.pi/execution/*.env
+.pi/execution/execution.log
+
+# Auditorías y reviews temporales
+_ctx/
+
+# =============================================================================
+# SECRETOS Y CONFIGURACIÓN LOCAL
+# =============================================================================
+
+# Archivos de entorno (si se agregaran en el futuro)
+.env
+.env.local
+.env.*.local
+.secrets
+*.key
+*.pem
+*.crt
+
+# =============================================================================
+# EXCEPCIONES DOCUMENTADAS
+# =============================================================================
+
+# NOTA: Los siguientes archivos SÍ se versionan intencionalmente:
+# - training.db (para demo/desarrollo, se puede excluir en producción)
+# - migrations/*.sql (obligatorios para reproducibilidad)
+# - schema.sql, seed_data.sql (fuentes de verdad)
+# - AGENTS.md, README.md, MIGRATIONS.md (documentación)
+#
+# Si se prefiere NO versionar la base de datos (producción):
+# descomentar la siguiente línea:
+# training.db

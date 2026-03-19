@@ -1,0 +1,256 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "user.schema.json",
+  "title": "User Training Config",
+  "description": "Schema de configuración del usuario para el CLI de training_data. Valida estructura, tipos, rangos y consistencia interna.",
+  "type": "object",
+  "required": [
+    "profile",
+    "schedule",
+    "health",
+    "experience",
+    "equipment",
+    "training_preferences"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "$schema": { "type": "string" },
+    "_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "_updated": { "type": "string", "format": "date" },
+    "_description": { "type": "string" },
+
+    "profile": {
+      "type": "object",
+      "required": ["name", "occupation", "experience_years", "primary_discipline"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "age": { "type": ["integer", "null"], "minimum": 10, "maximum": 120 },
+        "weight_kg": { "type": ["number", "null"], "minimum": 30, "maximum": 250 },
+        "occupation": { "type": "string", "minLength": 1 },
+        "shift_type": { "type": ["string", "null"] },
+        "experience_years": { "type": "integer", "minimum": 0 },
+        "primary_discipline": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+
+    "schedule": {
+      "type": "object",
+      "required": ["pattern", "cycle_length_days", "shift_rotation"],
+      "properties": {
+        "pattern": { "type": "string", "minLength": 1 },
+        "pattern_description": { "type": "string" },
+        "cycle_length_days": { "type": "integer", "minimum": 1, "maximum": 14 },
+        "shift_rotation": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 14,
+          "items": {
+            "type": "object",
+            "required": ["day_label", "train", "rpe_cap", "recovery_priority"],
+            "properties": {
+              "day_label": { "type": "string", "minLength": 1 },
+              "train": { "type": "boolean" },
+              "train_window": { "type": "string" },
+              "sleep_note": { "type": "string" },
+              "rpe_cap": { "type": "integer", "minimum": 0, "maximum": 10 },
+              "recovery_priority": {
+                "type": "string",
+                "enum": ["baja", "media", "máxima", "maxima"]
+              },
+              "session_type": { "type": "string" },
+              "reason": { "type": "string" },
+              "notes": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "weekly_training_days_avg": { "type": "number", "minimum": 0, "maximum": 7 },
+        "weekly_pattern_example": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      },
+      "additionalProperties": true
+    },
+
+    "health": {
+      "type": "object",
+      "required": ["injuries"],
+      "properties": {
+        "injuries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["area", "type", "severity", "safe_patterns", "avoid_patterns"],
+            "properties": {
+              "area": { "type": "string", "minLength": 1 },
+              "type": { "type": "string", "minLength": 1 },
+              "cause": { "type": "string" },
+              "severity": {
+                "type": "string",
+                "enum": ["leve", "moderada", "manejable", "severa", "crónica"]
+              },
+              "restrictions": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "priorities": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "safe_patterns": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string" }
+              },
+              "avoid_patterns": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string" }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "notes": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+
+    "experience": {
+      "type": "object",
+      "required": ["level", "years", "comfortable_weights_kg"],
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": ["principiante", "intermedio", "avanzado", "elite"]
+        },
+        "years": { "type": "integer", "minimum": 0 },
+        "disciplines": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "comfortable_weights_kg": {
+          "type": "object",
+          "minItems": 1,
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "number", "exclusiveMinimum": 0 },
+              { "type": "string", "enum": ["bodyweight"] }
+            ]
+          }
+        },
+        "technique_notes": { "type": "string" },
+        "weaknesses": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "equipment": {
+      "type": "object",
+      "required": ["kettlebells", "bodyweight"],
+      "properties": {
+        "kettlebells": {
+          "type": "object",
+          "required": ["singles_kg", "doubles_kg"],
+          "properties": {
+            "singles_kg": {
+              "type": "array",
+              "items": { "type": "number", "exclusiveMinimum": 0 },
+              "minItems": 1
+            },
+            "doubles_kg": {
+              "type": "array",
+              "items": { "type": "number", "exclusiveMinimum": 0 },
+              "minItems": 0
+            },
+            "notes": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "bodyweight": {
+          "type": "object",
+          "properties": {
+            "pull_up_bar": { "type": "boolean" },
+            "rings": { "type": "boolean" },
+            "abs_wheel": { "type": "boolean" },
+            "parallettes": { "type": "boolean" },
+            "resistance_bands": { "type": "boolean" }
+          },
+          "additionalProperties": { "type": "boolean" }
+        },
+        "space": { "type": ["string", "null"] },
+        "floor_type": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+
+    "training_preferences": {
+      "type": "object",
+      "required": ["preferred_structure", "core_planes", "session_duration_target_min", "session_duration_max_min"],
+      "properties": {
+        "preferred_structure": { "type": "string" },
+        "block_a_style": { "type": "string" },
+        "accessory_style": { "type": "string" },
+        "block_b_style": { "type": "string" },
+        "core_philosofia": { "type": "string" },
+        "core_planes": {
+          "type": "object",
+          "required": ["sagittal", "frontal", "transversal"],
+          "properties": {
+            "sagittal": { "type": "string" },
+            "frontal": { "type": "string" },
+            "transversal": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "session_duration_target_min": { "type": "integer", "minimum": 10, "maximum": 180 },
+        "session_duration_max_min": { "type": "integer", "minimum": 10, "maximum": 180 },
+        "warmup_included": { "type": "boolean" },
+        "cooldown_included": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+
+    "progression": {
+      "type": "object",
+      "properties": {
+        "strategy": { "type": "string" },
+        "weight_progression": { "type": "string" },
+        "rep_progression": { "type": "string" },
+        "deload_frequency": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+
+    "output": {
+      "type": "object",
+      "properties": {
+        "format": { "type": "string" },
+        "vault_path": { "type": "string" },
+        "naming_convention": { "type": "string" },
+        "language": { "type": "string" },
+        "tags_prefix": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+
+    "cli_defaults": {
+      "type": "object",
+      "properties": {
+        "default_pair_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "default_single_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "default_heavy_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "default_rounds": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "default_rest_seconds": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "auto_calculate_from_schedule": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

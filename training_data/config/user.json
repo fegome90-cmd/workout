@@ -1,0 +1,186 @@
+{
+  "$schema": "./user.schema.json",
+  "_version": "1.0.0",
+  "_updated": "2026-03-19",
+  "_description": "Configuración del usuario para el CLI de training_data. Funciona como system prompt para el generador de rutinas.",
+
+  "profile": {
+    "name": "Felipe",
+    "age": null,
+    "weight_kg": 78,
+    "occupation": "enfermero",
+    "shift_type": "4to_turno",
+    "experience_years": 5,
+    "primary_discipline": "kettlebell"
+  },
+
+  "schedule": {
+    "pattern": "1-0-1",
+    "pattern_description": "4 tipos de día en rotación continua: turno_dia → turno_noche → libre_1 → libre_2. El patrón 1-0-1 se repite pero el tipo de turno (día/noche) crea 4 variaciones.",
+    "cycle_length_days": 4,
+    "shift_rotation": [
+      {
+        "day_label": "turno_dia",
+        "train": false,
+        "reason": "Trabajo diurno, fatiga laboral. No hay ventana de entrenamiento.",
+        "rpe_cap": 0,
+        "recovery_priority": "baja"
+      },
+      {
+        "day_label": "turno_noche",
+        "train": true,
+        "train_window": "AM (antes del turno)",
+        "sleep_note": "No se duerme esa noche — turno nocturno",
+        "rpe_cap": 6,
+        "recovery_priority": "media",
+        "session_type": "practice",
+        "notes": "Entrenar ligero. Técnica sobre intensidad. El cuerpo no va a recuperar bien post-sesión."
+      },
+      {
+        "day_label": "libre_1",
+        "train": false,
+        "reason": "Viene de turno nocturno sin dormir. Recuperación obligatoria.",
+        "rpe_cap": 0,
+        "recovery_priority": "máxima",
+        "notes": "Dormir, movilidad suave, caminar. Nada de carga."
+      },
+      {
+        "day_label": "libre_2",
+        "train": true,
+        "train_window": "cualquiera (descansado)",
+        "sleep_note": "Dormió la noche anterior — recuperado",
+        "rpe_cap": 9,
+        "recovery_priority": "baja",
+        "session_type": "strength | work_capacity | daily_work",
+        "notes": "Día de entrenamiento duro. Aquí se progresan cargas y volumen."
+      }
+    ],
+    "weekly_training_days_avg": 3.5,
+    "weekly_pattern_example": {
+      "lunes": "turno_dia",
+      "martes": "turno_noche",
+      "miercoles": "libre_1",
+      "jueves": "libre_2",
+      "viernes": "turno_dia",
+      "sabado": "turno_noche",
+      "domingo": "libre_1"
+    }
+  },
+
+  "health": {
+    "injuries": [
+      {
+        "area": "lumbar_baja",
+        "type": "dolor_cronico",
+        "cause": "5+ años de uso de kettlebell",
+        "severity": "manejable",
+        "restrictions": [
+          "Evitar flexión lumbar bajo carga (no good mornings pesados)",
+          "Evitar extensión lumbar excesiva (no hyperextensions sin control)",
+          "Priorizar cadena anterior abdominal como estabilizador"
+        ],
+        "priorities": [
+          "Siempre incluir ejercicios de anti-extensión (plancha, abs wheel, banana boat)",
+          "Fortalecer oblicuos para estabilidad lateral",
+          "Glúteo fuerte como protector lumbar — sentadilla y hinge con técnica impecable"
+        ],
+        "safe_patterns": [
+          "anti-extension (abs wheel, banana boat, hollow hold)",
+          "anti-rotation (bottom-up hold, suitcase carry)",
+          "anti-lateral flexion (front rack march, suitcase carry)",
+          "hip hinge con columna neutra (swing, snatch, clean)",
+          "squat con torso vertical (front squat, goblet squat)"
+        ],
+        "avoid_patterns": [
+          "flexión lumbar bajo carga pesada",
+          "sit-ups o crunches clásicos",
+          "buenos días con carga alta",
+          "round-back deadlift"
+        ]
+      }
+    ],
+    "notes": "El core NO es solo abdominales anteriores. Con dolor lumbar, el core trabaja como estabilizador anti-movimiento, no como generador de movimiento."
+  },
+
+  "experience": {
+    "level": "avanzado",
+    "years": 5,
+    "disciplines": ["kettlebell", "calistenia", "rings"],
+    "comfortable_weights_kg": {
+      "double_kb_swing": 20,
+      "double_kb_snatch": 20,
+      "double_kb_strict_press": 20,
+      "double_kb_front_squat": 20,
+      "single_kb_press": 24,
+      "single_kb_snatch": 24,
+      "goblet_squat": 32,
+      "pull_ups": "bodyweight",
+      "ring_dips": "bodyweight",
+      "abs_wheel": "bodyweight"
+    },
+    "technique_notes": "5 años de kettlebell = técnica sólida en patrones básicos. Puede manejar complejos y flows.",
+    "weaknesses": [
+      "Grip en holds largos (limitante en bottom-up work)",
+      "Unilateral izquierdo más débil que derecho"
+    ]
+  },
+
+  "equipment": {
+    "kettlebells": {
+      "singles_kg": [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32],
+      "doubles_kg": [10, 12, 14, 16, 20],
+      "notes": "Dobles disponibles de 10 a 20kg. Singles hasta 32kg."
+    },
+    "bodyweight": {
+      "pull_up_bar": true,
+      "rings": true,
+      "abs_wheel": true,
+      "parallettes": false,
+      "resistance_bands": false
+    },
+    "space": null,
+    "floor_type": null
+  },
+
+  "training_preferences": {
+    "preferred_structure": "block_a + accessory + block_b",
+    "block_a_style": "circuito de 4 ejercicios, 5 rondas, compound movements",
+    "accessory_style": "1 ejercicio complementario, volumen moderado",
+    "block_b_style": "2-3 finishers por énfasis muscular o patrón",
+    "core_philosofia": "Core como estabilizador anti-movimiento (anti-extensión, anti-rotación, anti-flexión lateral). NO como flexor (sin crunches).",
+    "core_planes": {
+      "sagittal": "anti-extension (abs wheel, banana boat, hollow hold)",
+      "frontal": "anti-lateral flexion (front rack march, suitcase carry, windmill)",
+      "transversal": "anti-rotation (bottom-up hold, pallof press, suitcase march)"
+    },
+    "session_duration_target_min": 45,
+    "session_duration_max_min": 75,
+    "warmup_included": false,
+    "cooldown_included": false
+  },
+
+  "progression": {
+    "strategy": "undulating",
+    "weight_progression": "subir peso cuando las 5 rondas se sienten fáciles con RPE < 6 por 2 sesiones consecutivas",
+    "rep_progression": "agregar 1 rep por ejercicio por semana hasta llegar al tope del rango",
+    "deload_frequency": "cada 4 semanas o cuando el RPE promedio supere 8 por 3+ sesiones",
+    "notes": "Con turno nocturno, la progresión es más lenta. No forzar en días post-noche."
+  },
+
+  "output": {
+    "format": "obsidian_markdown",
+    "vault_path": "./rutinas/sessions/",
+    "naming_convention": "{date} - {label} - {type} {emphasis}.md",
+    "language": "español",
+    "tags_prefix": "#session"
+  },
+
+  "cli_defaults": {
+    "default_pair_weight_kg": 16,
+    "default_single_weight_kg": 20,
+    "default_heavy_weight_kg": 24,
+    "default_rounds": 5,
+    "default_rest_seconds": 120,
+    "auto_calculate_from_schedule": true
+  }
+}
