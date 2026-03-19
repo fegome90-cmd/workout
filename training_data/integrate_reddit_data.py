@@ -5,7 +5,7 @@ Integration script: Populate training_data database with Reddit-extracted workou
 Uses reddit_parser_v2 to extract structured data and insert into:
 - reddit_sources
 - extracted_sessions
-- extracted_blocks
+- extracted_blocks (now multiple blocks per session)
 - extracted_exercises
 """
 
@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "kettlebell"))
 
 from scripts.parser.reddit_parser_v2 import parse_reddit_post
 
-TRAINING_DB = Path(__file__).parent / "data" / "training.db"
+TRAINING_DB = Path(__file__).parent / "training.db"
 
 
 def get_db_connection():
@@ -28,54 +28,70 @@ def get_db_connection():
     return conn
 
 
-def insert_reddit_source(conn: sqlite3.Connection, post: dict) -> int:
+def insert_reddit_source(conn: sqlite3.Connection, post: dict) -> int | None:
     """Insert Reddit source and return source_id."""
-    cursor = conn.execute(
-        """
-        INSERT OR REPLACE INTO reddit_sources 
-        (source_url, source_type, author_username, post_title, post_date_raw, source_text_raw)
-        VALUES (?, 'post', 'ImportantDig1191', ?, ?, ?)
-        """,
-        (
-            post["permalink"],
-            post["title"],
-            post["title"][:10],  # Extract date from title start
-            post["content"][:500],  # First 500 chars
-        ),
-    )
-    conn.commit()
-    return cursor.lastrowid
+    try:
+        cursor = conn.execute(
+            """
+            INSERT OR IGNORE INTO reddit_sources 
+            (source_url, source_type, author_username, post_title, post_date_raw, source_text_raw)
+            VALUES (?, 'post', 'ImportantDig1191', ?, ?, ?)
+            """,
+            (
+                post["permalink"],
+                post["title"],
+                post["title"][:10],
+                post.get("content", "")[:500],
+            ),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    except Exception:
+        # Already exists, get existing ID
+        cursor = conn.execute(
+            "SELECT id FROM reddit_sources WHERE source_url = ?", (post["permalink"],)
+        )
+        row = cursor.fetchone()
+        return row["id"] if row else None
 
 
 def insert_extracted_session(
     conn: sqlite3.Connection,
-    source_id: int,
+    source_id: int | None,
     session_id: str,
     parsed: dict,
     raw_title: str,
-) -> int:
+) -> int | None:
     """Insert extracted session and return session_db_id."""
-    cursor = conn.execute(
-        """
-        INSERT INTO extracted_sessions 
-        (session_id, source_id, source_layer, source_type, session_date_raw, 
-         session_date_iso, session_type_raw, title_raw, main_load_raw,
-         non_training_tail, session_status, validation_notes)
-        VALUES (?, ?, 'post_title', 'post', ?, ?, ?, ?, ?, ?, 'completa', 'Auto-extracted via reddit_parser_v2')
-        """,
-        (
-            session_id,
-            source_id,
-            parsed["session_date_raw"],
-            parsed["session_date_raw"],
-            parsed["session_type_raw"],
-            raw_title,
-            parsed["metadata"]["main_load"],
-            json.dumps(parsed["metadata"]["non_training_tail"]),
-        ),
-    )
-    conn.commit()
-    return cursor.lastrowid
+    try:
+        cursor = conn.execute(
+            """
+            INSERT OR IGNORE INTO extracted_sessions 
+            (session_id, source_id, source_layer, source_type, session_date_raw, 
+             session_date_iso, session_type_raw, title_raw, main_load_raw,
+             non_training_tail, session_status, validation_notes)
+            VALUES (?, ?, 'post_title', 'post', ?, ?, ?, ?, ?, ?, 'completa', 'Auto-extracted via reddit_parser_v3')
+            """,
+            (
+                session_id,
+                source_id,
+                parsed["session_date_raw"],
+                parsed["session_date_raw"],
+                parsed["session_type_raw"],
+                raw_title,
+                parsed["metadata"]["main_load"],
+                json.dumps(parsed["metadata"]["non_training_tail"]),
+            ),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    except Exception:
+        # Already exists, get existing ID
+        cursor = conn.execute(
+            "SELECT id FROM extracted_sessions WHERE session_id = ?", (session_id,)
+        )
+        row = cursor.fetchone()
+        return row["id"] if row else None
 
 
 def insert_extracted_block(
@@ -84,29 +100,33 @@ def insert_extracted_block(
     session_db_id: int,
     block_order: int,
     block_data: dict,
-) -> int:
+) -> int | None:
     """Insert extracted block and return block_db_id."""
-    cursor = conn.execute(
-        """
-        INSERT INTO extracted_blocks 
-        (block_id, session_id, block_order, block_label_raw, block_type,
-         implement_type, load_raw, count_type, count_raw)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            block_id,
-            session_db_id,
-            block_order,
-            block_data.get("label", f"Block {block_order}"),
-            block_data.get("type", "main"),
-            "kettlebell_double",  # Infer from context
-            block_data.get("load_raw", ""),
-            "mixed",
-            "",
-        ),
-    )
-    conn.commit()
-    return cursor.lastrowid
+    try:
+        cursor = conn.execute(
+            """
+            INSERT INTO extracted_blocks 
+            (block_id, session_id, block_order, block_label_raw, block_type,
+             implement_type, load_raw, count_type, count_raw)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                block_id,
+                session_db_id,
+                block_order,
+                block_data.get("label", f"Block {block_order}"),
+                block_data.get("type", "main"),
+                "kettlebell_double",
+                "",
+                "mixed" if block_data.get("rounds") else "unknown",
+                str(block_data.get("rounds", "")),
+            ),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    except Exception as e:
+        print(f"    Warning: Could not insert block {block_id}: {e}")
+        return None
 
 
 def map_confidence(score: float) -> str:
@@ -119,31 +139,80 @@ def map_confidence(score: float) -> str:
 
 
 def map_movement_pattern(exercise_name: str) -> str:
+    """Improved movement pattern mapping."""
     name = exercise_name.lower()
-    if any(x in name for x in ["swing", "clean", "snatch", "deadlift"]):
+
+    # Complex movements first (more specific)
+    if any(
+        x in name for x in ["clean and press", "clean & press", "turkish get-up", "tgu"]
+    ):
+        return "complex_mixed"
+    if any(
+        x in name
+        for x in ["bottoms up clean", "bottoms up press", "bu clean", "bu press"]
+    ):
+        return "hinge"  # Clean component
+
+    # Ballistic hinges
+    if any(x in name for x in ["swing", "snatch", "clean", "deadlift", "rdl"]):
         return "hinge"
-    elif any(x in name for x in ["press", "jerk", "push"]):
+
+    # Press variations
+    if any(x in name for x in ["press", "jerk", "push press", "dip"]):
         return "press_vertical"
-    elif any(x in name for x in ["row", "pull", "chin"]):
+
+    # Pull movements
+    if any(
+        x in name
+        for x in ["row", "pull up", "chin up", "pull-up", "chin-up", "renegade"]
+    ):
         return "pull"
-    elif any(x in name for x in ["squat"]):
+
+    # Squat variations
+    if any(x in name for x in ["squat", "lunge", "cossack"]):
         return "squat"
-    elif any(x in name for x in ["plank", "halo", "extension", "rollout"]):
+
+    # Core stability
+    if any(x in name for x in ["plank", "halo", "extension", "rollout", "get-up"]):
         return "core_stability"
-    else:
-        return "unknown"
+
+    # Carries
+    if any(x in name for x in ["carry", "march", "farmers"]):
+        return "carry"
+
+    # Rotation
+    if any(x in name for x in ["windmill", "russian twist", "rotation"]):
+        return "rotation"
+
+    return "unknown"
 
 
 def map_implement_type(exercise_name: str) -> str:
+    """Improved implement type mapping."""
     name = exercise_name.lower()
-    if any(x in name for x in ["ring", "plank", "push up", "dip", "pull up"]):
-        return "rings" if "ring" in name else "bodyweight"
-    elif any(x in name for x in ["bar", "bb"]):
+
+    if "ring" in name:
+        return "rings"
+    if any(
+        x in name
+        for x in [
+            "push up",
+            "push-up",
+            "dip",
+            "plank",
+            "pull up",
+            "chin up",
+            "pull-up",
+            "chin-up",
+        ]
+    ):
+        if "ring" not in name:
+            return "bodyweight"
+    if "bar" in name or "bb" in name:
         return "barbell"
-    elif "double" in name or name.startswith("2x"):
+    if "double" in name or name.startswith("2x"):
         return "kettlebell_double"
-    else:
-        return "kettlebell_single"
+    return "kettlebell_single"
 
 
 def insert_extracted_exercise(
@@ -158,6 +227,19 @@ def insert_extracted_exercise(
     confidence = map_confidence(ex_data.get("confidence", 0.5))
     movement = map_movement_pattern(ex_data.get("exercise_name", ""))
     implement = map_implement_type(ex_data.get("exercise_name", ""))
+
+    # Map block_hint to valid role_in_session values
+    block_hint = ex_data.get("block_hint", "main")
+    if block_hint == "main":
+        role = "main_circuit"
+    elif block_hint == "accessory":
+        role = "accessory_strength"
+    elif block_hint == "prep":
+        role = "warmup"
+    elif block_hint == "finisher":
+        role = "finisher"
+    else:
+        role = "unknown"
 
     conn.execute(
         """
@@ -176,7 +258,7 @@ def insert_extracted_exercise(
             ex_data.get("canonical_name"),
             confidence,
             movement,
-            "main_circuit",  # Infer from context
+            role,
             implement,
             str(ex_data.get("load_kg", "")) if ex_data.get("load_kg") else "",
             "total_reps" if ex_data.get("reps") else "unknown",
@@ -188,7 +270,24 @@ def insert_extracted_exercise(
 
 def integrate_post(conn: sqlite3.Connection, post: dict, session_code: str) -> None:
     """Integrate a single Reddit post into training_data."""
-    # Parse with v2 parser
+    # Delete existing data for this session
+    cursor = conn.execute(
+        "SELECT id FROM extracted_sessions WHERE session_id = ?", (session_code,)
+    )
+    existing = cursor.fetchone()
+    if existing:
+        conn.execute(
+            "DELETE FROM extracted_exercises WHERE session_id = ?", (existing["id"],)
+        )
+        conn.execute(
+            "DELETE FROM extracted_blocks WHERE session_id = ?", (existing["id"],)
+        )
+        conn.execute(
+            "DELETE FROM extracted_sessions WHERE session_id = ?", (session_code,)
+        )
+        conn.commit()
+
+    # Parse with v3 parser
     parsed = parse_reddit_post(post["title"], post.get("content", ""))
 
     # Insert reddit source
@@ -199,6 +298,9 @@ def integrate_post(conn: sqlite3.Connection, post: dict, session_code: str) -> N
     session_db_id = insert_extracted_session(
         conn, source_id, session_code, parsed, post["title"]
     )
+    if not session_db_id:
+        print(f"  Error: Could not insert session {session_code}")
+        return
     print(f"  Session: {session_code} (DB ID: {session_db_id})")
 
     # Insert blocks and exercises
@@ -207,7 +309,9 @@ def integrate_post(conn: sqlite3.Connection, post: dict, session_code: str) -> N
         block_db_id = insert_extracted_block(
             conn, block_id, session_db_id, block_idx, block
         )
-        print(f"    Block: {block_id}")
+        if not block_db_id:
+            continue
+        print(f"    Block: {block_id} ({block.get('type', 'unknown')})")
 
         # Insert exercises
         for ex_idx, ex in enumerate(block.get("exercises", []), start=1):
@@ -215,15 +319,13 @@ def integrate_post(conn: sqlite3.Connection, post: dict, session_code: str) -> N
             insert_extracted_exercise(
                 conn, detail_id, session_db_id, block_db_id, ex_idx, ex
             )
-            print(
-                f"      Exercise: {ex.get('exercise_name', 'Unknown')} ({ex.get('reps')} reps)"
-            )
+            reps = ex.get("reps", "?")
+            print(f"      {ex_idx}. {ex.get('exercise_name', 'Unknown')} ({reps} reps)")
 
     conn.commit()
 
 
 def main():
-    # The 3 golden sessions we extracted
     golden_sessions = [
         {
             "title": "14.03.26: Return! (2x20kg) 5 Swings, 5 Cleans, 5 Press, 5 Jerks X5-100 total reps ➕(40kg) 54 Kickstand Rows➕(2x20kg) 15 Snatches➕(40kg) 4 C&P, 6 Jerks➕(20kg) 10 BU Clean & Press➕(24kg) 10 Kneeling Halos, 6 Tricep Extension➕Ring Plank/OAPU/PU",
@@ -242,11 +344,10 @@ def main():
         },
     ]
 
-    # Session codes (continuing from K001)
     session_codes = ["K002", "K003", "K004"]
 
     print("=" * 60)
-    print("INTEGRATING REDDIT DATA INTO TRAINING_DATA")
+    print("INTEGRATING REDDIT DATA WITH PARSER v3")
     print("=" * 60)
 
     conn = get_db_connection()
@@ -262,17 +363,23 @@ def main():
 
         # Show summary
         cursor = conn.execute(
-            "SELECT COUNT(*) FROM extracted_sessions WHERE session_id IN ('K002', 'K003', 'K004')"
+            "SELECT COUNT(*) as cnt FROM extracted_sessions WHERE session_id IN ('K002', 'K003', 'K004')"
         )
-        sessions = cursor.fetchone()[0]
+        sessions = cursor.fetchone()["cnt"]
 
         cursor = conn.execute(
-            "SELECT COUNT(*) FROM extracted_exercises WHERE detail_id LIKE 'K00%' AND session_id IN (SELECT id FROM extracted_sessions WHERE session_id IN ('K002', 'K003', 'K004'))"
+            "SELECT COUNT(*) as cnt FROM extracted_blocks WHERE session_id IN (SELECT id FROM extracted_sessions WHERE session_id IN ('K002', 'K003', 'K004'))"
         )
-        exercises = cursor.fetchone()[0]
+        blocks = cursor.fetchone()["cnt"]
 
-        print(f"Sessions inserted: {sessions}")
-        print(f"Exercises inserted: {exercises}")
+        cursor = conn.execute(
+            "SELECT COUNT(*) as cnt FROM extracted_exercises WHERE session_id IN (SELECT id FROM extracted_sessions WHERE session_id IN ('K002', 'K003', 'K004'))"
+        )
+        exercises = cursor.fetchone()["cnt"]
+
+        print(f"Sessions: {sessions}")
+        print(f"Blocks: {blocks}")
+        print(f"Exercises: {exercises}")
 
     finally:
         conn.close()

@@ -1,12 +1,11 @@
 """
-Reddit Workout Parser v2 - Multi-stage parser for complex Reddit workout titles.
+Reddit Workout Parser v3 - Multi-stage parser for complex Reddit workout titles.
 
-Design:
-- Stage 1: Session segmentation (date, type, main load, body)
-- Stage 2: Structural delimiter detection (blocks, separators)
-- Stage 3: Exercise unit extraction
-- Stage 4: Classification with confidence scoring
-- Stage 5: Noise filtering
+Changes from v2:
+- Stage 2: Each ➕ segment becomes a SEPARATE BLOCK (not collapsed into one)
+- Stage 3: Expand abbreviations BEFORE splitting by & or /
+- Stage 3: Parse embedded weights in exercise names (e.g., "Bar Dips 2+40kg", "Chin Up(100kg)5")
+- Stage 4: Infer block_type from structure (main circuit vs accessory)
 
 Fail-closed principle: uncertain tokens go to raw/unresolved, not promoted.
 """
@@ -31,7 +30,7 @@ NOISE_TOKENS = {
     "workout",
     "session",
     "daily",
-    "bread",  # "Daily Bread" is devotional
+    "bread",
     # HTML/markup artifacts from scraping
     "r/kettlebell",
     "buffering",
@@ -46,22 +45,42 @@ NOISE_TOKENS = {
     "warmup",
     "prep",
     "cooldown",
-    # Generic terms that only count with context
-    "ring",  # Only valid as "Ring Row", "Ring Dip", etc.
 }
 
-# Tokens that require context to be valid exercises
-CONTEXT_DEPENDENT = {
-    "ring": ["row", "dip", "plank", "push", "pull", "muscle"],
-    "clean": ["and", "press", "jerk"],  # "Clean" alone is vague
+# Abbreviation expansions - order matters (expand compound before single)
+ABBREVIATIONS = {
+    # Compound abbreviations (expand these FIRST)
+    "c&p": "Clean and Press",
+    "fsq": "Front Squat",
+    "oapu": "One Arm Push Up",
+    # Single word abbreviations
+    "pu": "Pull Up",
+    "bp": "Bench Press",
+    "bu": "Bottoms Up",
 }
 
-# Valid exercise patterns (must match one to be considered an exercise)
+# Compound exercises that use & or / as part of the name (NOT as separators).
+# These must be protected BEFORE any split by & or /.
+# Key: full phrase to protect. Value: placeholder token used during split phase.
+PROTECT_COMPOUNDS = {
+    # BU Clean variations
+    "bu clean & press": "\x00COMPOUND_A\x00",
+    "bottoms up clean & press": "\x00COMPOUND_A\x00",
+    # Kneeling Clean variations
+    "kneeling clean & press": "\x00COMPOUND_B\x00",
+    # Ring circuit (uses / as separator but part of ring circuit name)
+    "ring plank/oapu/pu": "\x00COMPOUND_C\x00",
+}
+
+# Placeholder → restore mapping
+COMPOUND_RESTORE = {v: k for k, v in PROTECT_COMPOUNDS.items()}
+
+# Valid exercise patterns
 VALID_EXERCISE_PATTERNS = [
     r"(swings?|cleans?|press|snatch|jerks?|squats?|rows?|dips?)",
     r"(deadlifts?|goodmorning|halos?|extensions?|shrugs?|picks?)",
     r"(push\s*ups?|pull\s*ups?|chin\s*ups?|planks?)",
-    r"(fsq|front\s*squats?|c&p|clean\s*and\s*press)",  # Abbreviations
+    r"(fsq|front\s*squats?)",
 ]
 
 
@@ -73,12 +92,12 @@ class ParseResult:
     exercise_name: str | None = None
     canonical_name: str | None = None
     load_kg: float | None = None
-    reps: int | None = None
+    reps: int | float | None = None
     sets: int | None = None
     confidence: float = 0.0
     is_noise: bool = False
     unresolved: bool = False
-    block_assignment: str = "main"
+    block_hint: str = "main"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -91,7 +110,7 @@ class ParseResult:
             "confidence": self.confidence,
             "is_noise": self.is_noise,
             "unresolved": self.unresolved,
-            "block_assignment": self.block_assignment,
+            "block_hint": self.block_hint,
         }
 
 
@@ -101,19 +120,14 @@ class SessionMetadata:
 
     date_raw: str = ""
     session_type: str = "general"
-    main_load: str = ""  # e.g., "2x24kg"
+    main_load: str = ""
     title_remainder: str = ""
     non_training_tail: list[str] = field(default_factory=list)
 
 
 # === STAGE 1: SESSION SEGMENTATION ===
 def segment_session(title: str) -> SessionMetadata:
-    """
-    Extract session-level metadata from title.
-
-    Format expected:
-    DD.MM.YY: SessionType (load) exercises...
-    """
+    """Extract session-level metadata from title."""
     metadata = SessionMetadata()
 
     # Pattern: DD.MM.YY: at start
@@ -142,197 +156,270 @@ def segment_session(title: str) -> SessionMetadata:
     return metadata
 
 
-# === STAGE 2: STRUCTURAL DELIMITER DETECTION ===
-def detect_delimiters(text: str) -> list[dict[str, Any]]:
-    """
-    Split text into segments based on Reddit workout format delimiters.
+def protect_compounds(text: str) -> str:
+    for phrase, placeholder in PROTECT_COMPOUNDS.items():
+        text = text.lower().replace(phrase, placeholder)
+    return text
 
-    Primary delimiter: ➕ (plus sign used by Alyx)
-    Secondary: commas for complexes
-    """
-    segments = []
 
-    # Split by ➕ delimiter
-    parts = text.split("➕")
+def restore_compounds(text: str) -> str:
+    for placeholder, phrase in COMPOUND_RESTORE.items():
+        escaped = re.escape(placeholder)
+        if re.search(escaped, text, re.IGNORECASE):
+            return phrase.title()
+    return text
 
-    for i, part in enumerate(parts):
-        part = part.strip()
-        if not part:
-            continue
 
-        segment = {
-            "index": i,
-            "raw": part,
-            "block_hint": "main",
-            "has_load_prefix": False,
-        }
+def strip_malformed_prefixes(text: str) -> str:
+    text = re.sub(r"\((\d+)kg\)(\d+)", r"(\1kg) \2 ", text)
+    text = re.sub(r"\s+", " ", text)
+    return text
 
-        # Detect load prefix: (2x24kg), (40kg), (96kg BW)
-        if re.match(r"\(\d+x?\d*kg", part):
-            segment["has_load_prefix"] = True
-            segment["load"] = extract_load_from_prefix(part)
 
-        # Detect block hints in text
-        lower = part.lower()
-        if any(x in lower for x in ["accessory", "finisher", "burnout"]):
-            segment["block_hint"] = "accessory"
-        elif any(x in lower for x in ["warmup", "prep", "mobility"]):
-            segment["block_hint"] = "prep"
-
-        segments.append(segment)
-
-    return segments
+def expand_text(text: str) -> str:
+    for abbrev, expansion in sorted(ABBREVIATIONS.items(), key=lambda x: -len(x[0])):
+        text = re.sub(rf"\b{re.escape(abbrev)}\b", expansion, text, flags=re.IGNORECASE)
+    return text
 
 
 def extract_load_from_prefix(text: str) -> dict[str, Any] | None:
-    """Extract load from parenthetical prefix like (2x24kg) or (96kg BW)."""
-    match = re.match(r"\((\d+x?)(\d*)kg(?:\s+BW)?\)", text)
+    match = re.match(r"\(([\dx]+(?:/[\dx]+)*)(\d*)kg(?:\s+BW)?\)", text)
     if match:
-        prefix, weight = match.groups()
-        if "x" in prefix:
-            # Format: (2x24kg) = 2 bells of 24kg
-            bells = int(prefix.replace("x", ""))
+        content = match.group(1)
+        weight = match.group(2)
+        is_ranged = "/" in content
+        first_val = content.split("/")[0]
+        if "x" in first_val:
+            bells = int(first_val.replace("x", ""))
             kg = int(weight) if weight else 0
             return {
                 "bells": bells,
                 "kg_per_bell": kg,
                 "total_kg": bells * kg,
                 "is_bodyweight": "BW" in text,
+                "is_ranged": is_ranged,
+                "load_raw": match.group(1) + "kg",
             }
         else:
-            # Format: (40kg) or (96kg BW)
-            kg = int(prefix) if prefix else 0
+            kg = int(first_val) if first_val else 0
             return {
                 "bells": 1,
                 "kg_per_bell": kg,
                 "total_kg": kg,
                 "is_bodyweight": "BW" in text,
+                "is_ranged": is_ranged,
+                "load_raw": match.group(1) + "kg",
             }
     return None
 
 
+def parse_embedded_weight(text: str) -> tuple[str, float | None, float | None]:
+    name = text.strip()
+    reps = None
+    load_kg = None
+
+    match = re.search(r"\((\d+)kg\)\s*(\d+)\s+([a-zA-Z]+)\b", name)
+    if match:
+        exercise_after = match.group(3).lower()
+        reps = int(match.group(2))
+        return exercise_after, reps, load_kg
+
+    match = re.match(r"(.+?)\s+(\d+\+\d+)kg\s*$", name)
+    if match:
+        name = match.group(1).strip()
+        load_kg = None
+        return name, reps, load_kg
+
+    match = re.match(r"(.+?)\s+(\d+)\s*$", name)
+    if match:
+        name = match.group(1).strip()
+        reps = int(match.group(2))
+        return name, reps, load_kg
+
+    match = re.match(r"\d+kg\)(.+)", name)
+    if match:
+        rest = match.group(1).strip()
+        return parse_embedded_weight(rest)
+
+    return name, reps, load_kg
+
+
+# === STAGE 2: BLOCK SEGMENTATION ===
+def detect_blocks(text: str) -> list[dict[str, Any]]:
+    """
+    Split text into BLOCKS based on ➕ delimiter.
+
+    Each ➕ segment becomes a separate block with its own load and type.
+    Block type inference:
+    - First segment with "X<n>" (rounds) = main circuit
+    - Segments with load prefix = accessory
+    - Segments with explicit hint (finisher, accessory) = that type
+    """
+    blocks = []
+
+    # Split by ➕ delimiter
+    segments = text.split("➕")
+
+    for i, segment_text in enumerate(segments):
+        segment_text = segment_text.strip()
+        if not segment_text:
+            continue
+
+        block = {
+            "index": i,
+            "raw": segment_text,
+            "block_hint": "accessory",  # Default until proven otherwise
+            "is_main_circuit": False,
+            "raw_text": segment_text,  # Keep original for exercise extraction
+        }
+
+        # Extract load prefix if present
+        load_info = extract_load_from_prefix(segment_text)
+        if load_info:
+            block["load"] = load_info
+
+        # Detect main circuit: has X<n> for rounds (before removing load prefix)
+        rounds_match = re.search(r"X(\d+)[\s-]*", segment_text)
+        if rounds_match:
+            block["is_main_circuit"] = True
+            block["block_hint"] = "main"
+            block["rounds"] = int(rounds_match.group(1))
+
+        # Detect explicit block hints
+        lower = segment_text.lower()
+        if any(x in lower for x in ["accessory", "finisher", "burnout"]):
+            block["block_hint"] = "accessory"
+        elif any(x in lower for x in ["warmup", "prep", "mobility"]):
+            block["block_hint"] = "prep"
+
+        # First segment defaults to main circuit
+        if i == 0 and block["block_hint"] == "accessory":
+            block["block_hint"] = "main"
+
+        block["text"] = segment_text
+        blocks.append(block)
+
+    return blocks
+
+
 # === STAGE 3: EXERCISE UNIT EXTRACTION ===
-def extract_exercise_units(segment: dict[str, Any]) -> list[ParseResult]:
-    """
-    Extract individual exercise units from a segment.
-
-    Handles:
-    - Simple: "5 Swings"
-    - Complex: "5 Cleans, 5 Press, 5 Jerks, 5 FSQ"
-    - With load: "(40kg)6 Snatches"
-    """
+def extract_exercise_units(block: dict[str, Any]) -> list[ParseResult]:
+    """Extract individual exercise units from a block."""
     results = []
-    text = segment["raw"]
-    block_hint = segment.get("block_hint", "main")
+    text = block["text"]
+    block_hint = block.get("block_hint", "accessory")
+    load_info = block.get("load")
+    rounds = block.get("rounds", 1)
 
-    # Remove load prefix if present (already captured)
-    text = re.sub(r"^\([\dx]+kg(?:\s+BW)?\)\s*", "", text)
-
-    # Pattern: XN- suffix indicating rounds
-    rounds_match = re.search(r"X(\d+)[\s-]*", text)
-    sets = int(rounds_match.group(1)) if rounds_match else 1
-
-    # Remove total reps suffix
-    text = re.sub(r"-\d+\s*total\s*reps", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"X\d+", "", text)
-
-    # Split complexes by comma, &, or / (for compound exercises)
+    text = re.sub(r"^\([\dx]+(?:/[\dx]+)*\d*kg(?:\s+BW)?\)\s*", "", text)
+    text = re.sub(r"X\d+[\s-]*", "", text)
+    text = re.sub(r"[\s-]*\d+\s*total\s*reps", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s*-\s*", " ", text)
+    text = expand_text(text)
+    text = strip_malformed_prefixes(text)
+    text = protect_compounds(text)
     parts = re.split(r",\s*|\s+&\s+|\s*/\s*", text)
 
     for part in parts:
-        part = part.strip()
+        part = part.strip(" \t")
         if not part or len(part) < 2:
             continue
+        if re.match(r"[\x00-\x1f]*COMPOUND_", part):
+            match = re.match(r"[\x00-\x1f]*(COMPOUND_[A-Z]+)[\x00-\x1f]*", part)
+            if match:
+                placeholder_name = "\x00" + match.group(1) + "\x00"
+                if placeholder_name in COMPOUND_RESTORE:
+                    result = ParseResult(
+                        raw_text=restore_compounds(placeholder_name),
+                        block_hint=block_hint,
+                        sets=rounds,
+                    )
+                    match2 = re.match(r"(\d+(?:\.\d+)?)\s+(.+)", part)
+                    if match2:
+                        result.reps = float(match2.group(1))
+                    results.append(result)
+                    continue
 
         result = ParseResult(
             raw_text=part,
-            block_assignment=block_hint,
-            sets=sets,
+            block_hint=block_hint,
+            sets=rounds,
         )
 
-        # Try to extract: NUMBER + EXERCISE_NAME
-        match = re.match(r"(\d+(?:\.\d+)?)\s+(.+)", part)
+        clean_name, parsed_reps, embedded_load = parse_embedded_weight(part)
+
+        malformed_match = re.search(r"\((\d+)kg\)\s*(\d+)\s+([a-zA-Z]+)\b", part)
+        if malformed_match:
+            exercise_after = malformed_match.group(3).lower()
+            reps = int(malformed_match.group(2))
+            rest_before = part[: malformed_match.start()].strip()
+            rest_after = part[malformed_match.end() :].strip()
+            if exercise_after:
+                mal_result = ParseResult(
+                    raw_text=malformed_match.group(0),
+                    exercise_name=exercise_after,
+                    block_hint=block_hint,
+                    sets=rounds,
+                    reps=reps,
+                )
+                if load_info and not load_info.get("is_bodyweight"):
+                    mal_result.load_kg = load_info.get("total_kg")
+                results.append(mal_result)
+            if rest_before:
+                before_result = ParseResult(
+                    raw_text=rest_before, block_hint=block_hint, sets=rounds
+                )
+                clean_b, parsed_b, _ = parse_embedded_weight(rest_before)
+                match_b = re.match(r"(\d+(?:\.\d+)?)\s+(.+)", clean_b)
+                if match_b:
+                    before_result.reps = float(match_b.group(1))
+                    before_result.exercise_name = restore_compounds(match_b.group(2).strip())
+                else:
+                    before_result.exercise_name = restore_compounds(clean_b)
+                results.append(before_result)
+            if rest_after:
+                sub_parts = re.split(r",\s*|\s+&\s+|\s*/\s*", rest_after)
+                for sp in sub_parts:
+                    sp = sp.strip(" \t")
+                    if sp:
+                        results.append(ParseResult(raw_text=sp, block_hint=block_hint, sets=rounds))
+            continue
+
+        match = re.match(r"(\d+(?:\.\d+)?)\s+(.+)", clean_name)
         if match:
-            count = float(match.group(1))
-            name = match.group(2).strip()
-            result.reps = int(count)
-            result.exercise_name = name
+            result.reps = float(match.group(1))
+            result.exercise_name = restore_compounds(match.group(2).strip())
         else:
-            # No count prefix - might be rep count suffix
-            match = re.match(r"(.+?)[\s-]*(\d+)\s*$", part)
+            match = re.match(r"(.+?)[\s-]*(\d+)\s*$", clean_name)
             if match:
-                result.exercise_name = match.group(1).strip()
+                result.exercise_name = restore_compounds(match.group(1).strip())
                 result.reps = int(match.group(2))
             else:
-                result.exercise_name = part
+                result.exercise_name = restore_compounds(clean_name)
+
+        if embedded_load:
+            result.load_kg = embedded_load
+        elif load_info and not load_info.get("is_bodyweight"):
+            result.load_kg = load_info.get("total_kg")
 
         results.append(result)
 
     return results
 
 
-# Abbreviation expansions
-ABBREVIATIONS = {
-    "pu": "Pull Up",
-    "oapu": "One Arm Push Up",
-    "fsq": "Front Squat",
-    "c&p": "Clean and Press",
-    "bp": "Bench Press",
-    "bu": "Bottoms Up",
-}
-
-
-def expand_abbreviations(name: str) -> str:
-    """Expand common abbreviations in exercise names."""
-    words = name.split()
-    expanded = []
-    for word in words:
-        lower = word.lower()
-        if lower in ABBREVIATIONS:
-            expanded.append(ABBREVIATIONS[lower])
-        else:
-            expanded.append(word)
-    return " ".join(expanded)
-
-
 # === STAGE 4: CLASSIFICATION WITH CONFIDENCE SCORING ===
-def classify_exercise(result: ParseResult, segment_load: dict[str, Any] | None) -> ParseResult:
+def classify_exercise(result: ParseResult) -> ParseResult:
     """
     Classify exercise and assign confidence score.
-
-    Confidence factors:
-    - Name matches known exercise pattern: +0.4
-    - Has rep count: +0.3
-    - Has load info: +0.2
-    - Not in noise list: +0.1
     """
     confidence = 0.0
     name = result.exercise_name.lower() if result.exercise_name else ""
-
-    # Expand abbreviations
-    if name in ABBREVIATIONS:
-        result.exercise_name = ABBREVIATIONS[name]
-        name = result.exercise_name.lower()
 
     # Check for noise tokens
     if name in NOISE_TOKENS:
         result.is_noise = True
         result.confidence = 0.0
         return result
-
-    # Check for context-dependent tokens
-    for token, contexts in CONTEXT_DEPENDENT.items():
-        # Only check if token appears as standalone word
-        if re.search(r"\b" + token + r"\b", name):
-            has_context = any(ctx in name for ctx in contexts)
-            if not has_context and len(name.split()) < 2:
-                # Token is alone without context - mark as noise
-                result.is_noise = True
-                result.confidence = 0.0
-                return result
-            elif has_context:
-                # Has valid context, give it bonus confidence
-                confidence += 0.2
 
     # Score: Known exercise pattern
     for pattern in VALID_EXERCISE_PATTERNS:
@@ -344,10 +431,9 @@ def classify_exercise(result: ParseResult, segment_load: dict[str, Any] | None) 
     if result.reps and result.reps > 0:
         confidence += 0.3
 
-    # Score: Has load info (from segment or inferred)
-    if segment_load:
+    # Score: Has load info
+    if result.load_kg:
         confidence += 0.2
-        result.load_kg = segment_load.get("total_kg")
 
     # Score: Not noise
     confidence += 0.1
@@ -362,7 +448,7 @@ def classify_exercise(result: ParseResult, segment_load: dict[str, Any] | None) 
     return result
 
 
-# === STAGE 5: NOISE FILTERING (already applied in classify) ===
+# === STAGE 5: NOISE FILTERING ===
 def filter_results(results: list[ParseResult]) -> tuple[list[ParseResult], list[ParseResult]]:
     """Separate valid exercises from noise/unresolved."""
     valid = [r for r in results if not r.is_noise and not r.unresolved]
@@ -375,38 +461,41 @@ def parse_reddit_post(title: str, content: str = "") -> dict[str, Any]:
     """
     Main entry point: parse a Reddit workout post.
 
-    Returns structured data with exercises, metadata, and rejected tokens.
+    Returns structured data with BLOCKS (not collapsed into one).
     """
     # Stage 1: Session segmentation
     metadata = segment_session(title)
 
-    # Stage 2: Delimiter detection
-    segments = detect_delimiters(metadata.title_remainder)
+    # Stage 2: Block segmentation (each ➕ = separate block)
+    blocks_raw = detect_blocks(metadata.title_remainder)
 
-    # Stage 3 & 4: Extract and classify exercises
-    all_results = []
-    for segment in segments:
-        units = extract_exercise_units(segment)
-        segment_load = segment.get("load")
-
-        for unit in units:
-            classified = classify_exercise(unit, segment_load)
-            all_results.append(classified)
-
-    # Stage 5: Filter noise
-    valid_exercises, rejected = filter_results(all_results)
-
-    # Build blocks
+    # Stage 3 & 4: Extract and classify exercises per block
     blocks = []
-    if valid_exercises:
-        block_exercises = [ex.to_dict() for ex in valid_exercises]
+    all_rejected = []
+
+    for block in blocks_raw:
+        units = extract_exercise_units(block)
+        classified = [classify_exercise(u) for u in units]
+        valid, rejected = filter_results(classified)
+        all_rejected.extend(rejected)
+
+        if not valid:
+            continue
+
+        block_type = (
+            "main" if block.get("is_main_circuit") else block.get("block_hint", "accessory")
+        )
+
         blocks.append(
             {
-                "label": "Main",
-                "type": "main",
-                "exercises": block_exercises,
+                "label": f"Block {block['index'] + 1}",
+                "type": block_type,
+                "exercises": [ex.to_dict() for ex in valid],
+                "rounds": block.get("rounds"),
             }
         )
+
+    total_exercises = sum(len(b["exercises"]) for b in blocks)
 
     return {
         "session_date_raw": metadata.date_raw,
@@ -419,11 +508,12 @@ def parse_reddit_post(title: str, content: str = "") -> dict[str, Any]:
             "non_training_tail": metadata.non_training_tail,
         },
         "blocks": blocks,
-        "rejected_tokens": [r.to_dict() for r in rejected],
+        "rejected_tokens": [r.to_dict() for r in all_rejected],
         "stats": {
-            "total_tokens": len(all_results),
-            "valid_exercises": len(valid_exercises),
-            "rejected": len(rejected),
+            "total_segments": len(blocks_raw),
+            "total_blocks": len(blocks),
+            "total_exercises": total_exercises,
+            "rejected": len(all_rejected),
         },
     }
 
