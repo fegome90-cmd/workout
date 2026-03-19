@@ -87,7 +87,7 @@ TEST_EXERCISES = [
     # core_stability path
     ("plank", "core_stability"),
     ("halo", "core_stability"),
-    ("tricep extension", "press_vertical"),  # semantically_sound: pressing isolation movement
+    ("tricep extension", "press_vertical"),  # overhead pressing movement, not core stability
     ("ab rollout", "core_stability"),
     # carry path
     ("farmers carry", "carry"),

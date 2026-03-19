@@ -1,7 +1,7 @@
 import logging
 import os
-from pathlib import Path
 import sqlite3
+from pathlib import Path
 
 DEFAULT_DB_PATH = "data/workouts.db"
 logger = logging.getLogger(__name__)

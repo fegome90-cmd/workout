@@ -1,5 +1,6 @@
 """Entry point for kb CLI."""
 
+from enum import Enum
 from pathlib import Path
 from typing import Annotated
 
@@ -11,8 +12,7 @@ from scripts.cli.console import error
 
 console = Console()
 
-
-def _parse_enum(value: str, enum_class: type, field_name: str):
+def _parse_enum[E: Enum](value: str, enum_class: type[E], field_name: str) -> E:
     """Parse string to enum with user-friendly error."""
     try:
         return enum_class(value.lower())

@@ -4,7 +4,6 @@ import json
 import logging
 import sys
 from contextlib import contextmanager
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -12,10 +11,9 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from scripts.db import get_connection, init_database, insert_session, insert_block, insert_exercise
-from scripts.db.crud import generate_block_id, generate_detail_id, get_session_by_url
+from scripts.db import get_connection, init_database, insert_block, insert_exercise, insert_session
+from scripts.db.crud import generate_detail_id, get_session_by_url
 from scripts.parser import parse_post
-
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -34,7 +32,7 @@ def transaction(conn):
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10))
 def load_raw_posts(file_path: str) -> list[dict[str, Any]]:
-    with open(file_path, "r") as f:
+    with open(file_path) as f:
         return json.load(f)
 
 

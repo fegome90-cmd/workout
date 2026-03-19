@@ -1,19 +1,18 @@
-import pytest
-from scripts.parser.load_parser import parse_load, normalize_kg
 from scripts.parser.exercise_normalizer import (
-    normalize_exercise_name,
-    get_movement_pattern,
     get_implement_type,
+    get_movement_pattern,
+    normalize_exercise_name,
+)
+from scripts.parser.load_parser import normalize_kg, parse_load
+from scripts.parser.post_parser import (
+    detect_block_label,
+    extract_date_from_title,
+    parse_exercise_line,
 )
 from scripts.parser.volume_calculator import (
-    should_include_in_volume,
-    parse_total_reps,
     calculate_volume_load,
-)
-from scripts.parser.post_parser import (
-    extract_date_from_title,
-    detect_block_label,
-    parse_exercise_line,
+    parse_total_reps,
+    should_include_in_volume,
 )
 
 

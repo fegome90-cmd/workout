@@ -1,16 +1,17 @@
-import pytest
 import sqlite3
+
+import pytest
 from scripts.db import (
-    get_connection,
-    init_database,
-    insert_session,
-    insert_block,
-    insert_exercise,
-    get_session_by_url,
+    generate_session_id,
     get_all_sessions,
     get_blocks_by_session,
+    get_connection,
     get_exercises_by_block,
-    generate_session_id,
+    get_session_by_url,
+    init_database,
+    insert_block,
+    insert_exercise,
+    insert_session,
 )
 
 
@@ -239,7 +240,7 @@ class TestTransactionRollback:
             "exercise_order": 1,
         }
 
-        with pytest.raises(Exception):
+        with pytest.raises((ValueError, sqlite3.ProgrammingError)):
             insert_exercise(db_conn, invalid_exercise)
 
         exercises_after = get_exercises_by_block(db_conn, block_id)

@@ -1,5 +1,4 @@
-import pytest
-from scripts.db.connection import get_connection, init_database
+from scripts.db.connection import init_database
 from scripts.db.schema import get_create_statements, get_schema_hash
 
 

@@ -1,6 +1,4 @@
 import re
-from .load_parser import parse_load, normalize_kg
-
 
 EXCLUDED_EXERCISES = {
     "bodyweight",
