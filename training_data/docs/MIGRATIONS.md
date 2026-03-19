@@ -14,6 +14,8 @@
 | 010 | 010_canonicalization_disciplined.sql | Disciplined exercise canonicalization (3-bucket) | ✅ |
 | 011 | 011_complete_exercise_muscles.sql | Complete 13 exercise_muscles mappings (262 total) | ✅ |
 | 012 | 012_sync_exercise_dictionary.sql | Sync dictionary with exercises (97 entries) | ✅ |
+| 013 | 013_seed_training_cycles.sql | Create 7 training cycles for all programs | ✅ |
+| 014 | 014_link_cycle_weeks.sql | Link cycles to week templates (46 entries) | ✅ |
 
 ## Applying Migrations
 
