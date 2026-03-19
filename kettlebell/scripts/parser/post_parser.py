@@ -1,21 +1,31 @@
+"""
+LEGACY MODULE — post_parser.py
+
+This module uses exercise_normalizer.MOVEMENT_PATTERN_MAP which has an older
+vocabulary (press, push, core, cardio, mixed). NOT AUTHORITATIVE for Reddit.
+
+Authoritative path for Reddit: integrate_reddit_data.py → map_movement_pattern()
+If this module is ever used for Reddit integrations, it MUST be migrated first.
+"""
+
 import logging
 import re
 from datetime import datetime
 from typing import Any
 
-from .load_parser import parse_load, normalize_kg
 from .exercise_normalizer import (
-    normalize_exercise_name,
-    get_movement_pattern,
     get_implement_type,
+    get_movement_pattern,
+    normalize_exercise_name,
 )
+from .load_parser import normalize_kg, parse_load
 from .volume_calculator import (
-    calculate_volume_load,
     calculate_system_load,
-    should_include_in_volume,
-    parse_total_reps,
+    calculate_volume_load,
     parse_sets_reps,
     parse_time_duration,
+    parse_total_reps,
+    should_include_in_volume,
 )
 
 logger = logging.getLogger(__name__)
@@ -173,7 +183,6 @@ def parse_post(post_data: dict[str, Any]) -> dict[str, Any]:
     title = post_data.get("title", "")
     content = post_data.get("content", "")
     url = post_data.get("permalink", "")
-    created = post_data.get("created", "")
 
     session_date = extract_date_from_title(title) or extract_date_from_title(content) or ""
     session_type = extract_date_from_title(title)

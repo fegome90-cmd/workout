@@ -153,6 +153,18 @@ def map_confidence(score: float) -> str:
 
 
 def map_movement_pattern(exercise_name: str) -> str:
+    """Map exercise name to movement_pattern.
+
+    CONTRACT: values emitted MUST match the CHECK constraint on
+    extracted_exercises.movement_pattern and exercise_dictionary.movement_pattern.
+
+    Authoritative vocabulary:
+        hinge, press_vertical, press_horizontal, squat, pull, carry,
+        rotation, core_stability, conditioning, odd_object, complex_mixed, unknown
+
+    Do NOT add values from the legacy vocab (press, push, core, cardio, mixed).
+    See kettlebell/scripts/parser/exercise_normalizer.py for legacy reference.
+    """
     name = exercise_name.lower()
 
     if any(
@@ -170,9 +182,7 @@ def map_movement_pattern(exercise_name: str) -> str:
     ):
         return "hinge"
 
-    if any(x in name for x in ["press", "jerk", "push press", "dip", "one arm press"]):
-        return "press_vertical"
-
+    # More specific press patterns first (press_horizontal before press_vertical)
     if any(
         x in name
         for x in [
@@ -180,11 +190,13 @@ def map_movement_pattern(exercise_name: str) -> str:
             "push-up",
             "oapu",
             "one arm push up",
-            "floor press",
-            "bench press",
+            "bench press",  # horizontal press (lying on bench)
         ]
     ):
         return "press_horizontal"
+
+    if any(x in name for x in ["press", "jerk", "push press", "dip", "one arm press"]):
+        return "press_vertical"
 
     if any(
         x in name

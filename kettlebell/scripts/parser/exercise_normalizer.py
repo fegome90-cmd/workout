@@ -1,3 +1,20 @@
+"""
+LEGACY MODULE — exercise_normalizer.py
+
+This module maps exercise names to movement patterns using a PREVIOUS vocabulary
+(press, push, core, cardio, mixed). It is NOT AUTHORITATIVE for Reddit integration.
+
+Authoritative path for Reddit: integrate_reddit_data.py → map_movement_pattern()
+
+Vocabulary contract:
+  - The schema CHECK constraint defines the canonical vocabulary:
+    hinge, press_vertical, press_horizontal, squat, pull, carry,
+    rotation, core_stability, conditioning, odd_object, complex_mixed, unknown
+  - This module's MOVEMENT_PATTERN_MAP uses an older vocabulary that does NOT
+    align with the schema. It should NOT be used for new integrations.
+  - If this module is ever reused for integrations, it MUST be migrated first.
+"""
+
 EXERCISE_CANONICAL_MAP = {
     "clean": "clean",
     "clean and press": "clean and press",
