@@ -6,11 +6,10 @@ from pathlib import Path
 scripts_path = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(scripts_path))
 
-import pytest
-from scripts.cli.exceptions import (
-    WeightValidationError,
-    TitleValidationError,
+from scripts.cli.exceptions import (  # noqa: E402
     SessionGenerationError,
+    TitleValidationError,
+    WeightValidationError,
 )
 
 

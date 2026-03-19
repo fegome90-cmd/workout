@@ -6,10 +6,9 @@ from pathlib import Path
 scripts_path = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(scripts_path))
 
-import pytest
-from scripts.cli.console import error, success, info, warning
-from scripts.cli.models.enums import DayType, Emphasis
-from scripts.cli.generators.session_builder import build_session
+from scripts.cli.console import error, info, success  # noqa: E402
+from scripts.cli.generators.session_builder import build_session  # noqa: E402
+from scripts.cli.models.enums import DayType, Emphasis  # noqa: E402
 
 
 class TestConsoleOutput:
@@ -40,8 +39,8 @@ class TestSessionPreviewTable:
 
     def test_print_session_preview_table_returns_table(self):
         """Should return a Rich Table."""
-        from scripts.cli.console import print_session_preview_table
-        from rich.table import Table
+        from rich.table import Table  # noqa: E402
+        from scripts.cli.console import print_session_preview_table  # noqa: E402
 
         session = build_session(
             title="Test",
@@ -57,8 +56,8 @@ class TestSessionPreviewTable:
 
     def test_print_session_summary_returns_panel(self):
         """Should return a Rich Panel."""
-        from scripts.cli.console import print_session_summary
-        from rich.panel import Panel
+        from rich.panel import Panel  # noqa: E402
+        from scripts.cli.console import print_session_summary  # noqa: E402
 
         session = build_session(
             title="Test",

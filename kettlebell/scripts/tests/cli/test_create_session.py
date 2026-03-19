@@ -7,9 +7,9 @@ from pathlib import Path
 scripts_path = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(scripts_path))
 
-import pytest
-from typer.testing import CliRunner
-from scripts.cli.main import app
+import pytest  # noqa: E402
+from scripts.cli.main import app  # noqa: E402
+from typer.testing import CliRunner  # noqa: E402
 
 runner = CliRunner()
 
@@ -86,25 +86,25 @@ class TestEnumParsing:
 
     def test_parse_enum_valid_day_type(self):
         """Valid day type should parse correctly."""
-        from scripts.cli.main import _parse_enum
-        from scripts.cli.models.enums import DayType
+        from scripts.cli.main import _parse_enum  # noqa: E402
+        from scripts.cli.models.enums import DayType  # noqa: E402
 
         result = _parse_enum("practice", DayType, "test")
         assert result == DayType.PRACTICE
 
     def test_parse_enum_valid_emphasis(self):
         """Valid emphasis should parse correctly."""
-        from scripts.cli.main import _parse_enum
-        from scripts.cli.models.enums import Emphasis
+        from scripts.cli.main import _parse_enum  # noqa: E402
+        from scripts.cli.models.enums import Emphasis  # noqa: E402
 
         result = _parse_enum("legs", Emphasis, "test")
         assert result == Emphasis.LEGS
 
     def test_parse_enum_invalid_exits(self):
         """Invalid enum value should exit with code 1."""
-        from scripts.cli.main import _parse_enum
-        from scripts.cli.models.enums import DayType
-        from click.exceptions import Exit
+        from click.exceptions import Exit  # noqa: E402
+        from scripts.cli.main import _parse_enum  # noqa: E402
+        from scripts.cli.models.enums import DayType  # noqa: E402
 
         with pytest.raises(Exit) as exc_info:
             _parse_enum("invalid", DayType, "Tipo")

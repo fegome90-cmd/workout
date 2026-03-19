@@ -6,9 +6,8 @@ from pathlib import Path
 scripts_path = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(scripts_path))
 
-import pytest
-from typer.testing import CliRunner
-from scripts.cli.main import app
+from scripts.cli.main import app  # noqa: E402
+from typer.testing import CliRunner  # noqa: E402
 
 runner = CliRunner()
 

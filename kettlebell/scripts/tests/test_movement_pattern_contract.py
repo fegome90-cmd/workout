@@ -108,7 +108,7 @@ TEST_EXERCISES = [
 
 def test_all_emitted_values_in_schema_vocab():
     """Every value emitted by map_movement_pattern must be in the schema CHECK constraint."""
-    for exercise_name, expected in TEST_EXERCISES:
+    for exercise_name, _ in TEST_EXERCISES:
         result = map_movement_pattern(exercise_name)
         assert result in SCHEMA_VOCABULARY, (
             f"VOCAB VIOLATION: '{exercise_name}' → '{result}' "
@@ -151,7 +151,7 @@ def test_schema_accepts_all_emitted_values(tmp_path: Path):
         )
     """)
 
-    for exercise_name, expected in TEST_EXERCISES:
+    for exercise_name, _ in TEST_EXERCISES:
         result = map_movement_pattern(exercise_name)
         try:
             conn.execute(
