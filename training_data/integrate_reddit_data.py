@@ -25,34 +25,48 @@ TRAINING_DB = Path(__file__).parent / "training.db"
 def get_db_connection():
     conn = sqlite3.connect(TRAINING_DB)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
     return conn
 
 
 def insert_reddit_source(conn: sqlite3.Connection, post: dict) -> int | None:
     """Insert Reddit source and return source_id."""
+    author = (
+        post.get("author", "") or post.get("author_username", "") or "ImportantDig1191"
+    )
+    date_raw = post.get("date_raw") or post.get("title", "")[:10]
+
     try:
         cursor = conn.execute(
             """
             INSERT OR IGNORE INTO reddit_sources 
             (source_url, source_type, author_username, post_title, post_date_raw, source_text_raw)
-            VALUES (?, 'post', 'ImportantDig1191', ?, ?, ?)
+            VALUES (?, 'post', ?, ?, ?, ?)
             """,
             (
                 post["permalink"],
+                author,
                 post["title"],
-                post["title"][:10],
+                date_raw,
                 post.get("content", "")[:500],
             ),
         )
         conn.commit()
-        return cursor.lastrowid
-    except Exception:
-        # Already exists, get existing ID
-        cursor = conn.execute(
-            "SELECT id FROM reddit_sources WHERE source_url = ?", (post["permalink"],)
+    except Exception as e:
+        import sys as _sys
+
+        print(
+            f"WARNING: insert_reddit_source failed for {post['permalink']}: {e}",
+            file=_sys.stderr,
         )
-        row = cursor.fetchone()
-        return row["id"] if row else None
+
+    # Always fetch by URL to get correct ID (INSERT OR IGNORE doesn't set lastrowid reliably)
+    cursor = conn.execute(
+        "SELECT id FROM reddit_sources WHERE source_url = ?", (post["permalink"],)
+    )
+    row = cursor.fetchone()
+    return row["id"] if row else None
 
 
 def insert_extracted_session(
@@ -70,7 +84,7 @@ def insert_extracted_session(
             (session_id, source_id, source_layer, source_type, session_date_raw, 
              session_date_iso, session_type_raw, title_raw, main_load_raw,
              non_training_tail, session_status, validation_notes)
-            VALUES (?, ?, 'post_title', 'post', ?, ?, ?, ?, ?, ?, 'completa', 'Auto-extracted via reddit_parser_v3')
+            VALUES (?, ?, 'post_title', 'post', ?, ?, ?, ?, ?, ?, 'completa', 'Auto-extracted via reddit_parser_v2')
             """,
             (
                 session_id,
@@ -139,48 +153,62 @@ def map_confidence(score: float) -> str:
 
 
 def map_movement_pattern(exercise_name: str) -> str:
-    """Improved movement pattern mapping."""
     name = exercise_name.lower()
 
-    # Complex movements first (more specific)
     if any(
         x in name for x in ["clean and press", "clean & press", "turkish get-up", "tgu"]
     ):
         return "complex_mixed"
-    if any(
-        x in name
-        for x in ["bottoms up clean", "bottoms up press", "bu clean", "bu press"]
-    ):
-        return "hinge"  # Clean component
-
-    # Ballistic hinges
-    if any(x in name for x in ["swing", "snatch", "clean", "deadlift", "rdl"]):
+    if any(x in name for x in ["bottoms up clean", "bu clean"]):
         return "hinge"
-
-    # Press variations
-    if any(x in name for x in ["press", "jerk", "push press", "dip"]):
+    if any(x in name for x in ["bottoms up press", "bu press"]):
         return "press_vertical"
 
-    # Pull movements
     if any(
         x in name
-        for x in ["row", "pull up", "chin up", "pull-up", "chin-up", "renegade"]
+        for x in ["swing", "snatch", "clean", "deadlift", "rdl", "goodmorning"]
+    ):
+        return "hinge"
+
+    if any(x in name for x in ["press", "jerk", "push press", "dip", "one arm press"]):
+        return "press_vertical"
+
+    if any(
+        x in name
+        for x in [
+            "push up",
+            "push-up",
+            "oapu",
+            "one arm push up",
+            "floor press",
+            "bench press",
+        ]
+    ):
+        return "press_horizontal"
+
+    if any(
+        x in name
+        for x in [
+            "row",
+            "pull up",
+            "chin up",
+            "pull-up",
+            "chin-up",
+            "renegade",
+            "shrug",  # pragmatic_approximation: shrug = scapular elevation, "pull" is closest available
+        ]
     ):
         return "pull"
 
-    # Squat variations
     if any(x in name for x in ["squat", "lunge", "cossack"]):
         return "squat"
 
-    # Core stability
     if any(x in name for x in ["plank", "halo", "extension", "rollout", "get-up"]):
         return "core_stability"
 
-    # Carries
     if any(x in name for x in ["carry", "march", "farmers"]):
         return "carry"
 
-    # Rotation
     if any(x in name for x in ["windmill", "russian twist", "rotation"]):
         return "rotation"
 
@@ -261,7 +289,7 @@ def insert_extracted_exercise(
             role,
             implement,
             str(ex_data.get("load_kg", "")) if ex_data.get("load_kg") else "",
-            "total_reps" if ex_data.get("reps") else "unknown",
+            "total_reps" if ex_data.get("reps") is not None else "unknown",
             str(ex_data.get("reps", "")),
             ex_data.get("raw_text", ""),
         ),
@@ -269,60 +297,64 @@ def insert_extracted_exercise(
 
 
 def integrate_post(conn: sqlite3.Connection, post: dict, session_code: str) -> None:
-    """Integrate a single Reddit post into training_data."""
-    # Delete existing data for this session
-    cursor = conn.execute(
-        "SELECT id FROM extracted_sessions WHERE session_id = ?", (session_code,)
-    )
-    existing = cursor.fetchone()
-    if existing:
-        conn.execute(
-            "DELETE FROM extracted_exercises WHERE session_id = ?", (existing["id"],)
+    """Integrate a single Reddit post into training_data.
+
+    Wrapped in a single transaction: either all succeeds or all rolls back.
+    """
+    with conn:
+        # Delete existing data for this session
+        cursor = conn.execute(
+            "SELECT id FROM extracted_sessions WHERE session_id = ?", (session_code,)
         )
-        conn.execute(
-            "DELETE FROM extracted_blocks WHERE session_id = ?", (existing["id"],)
-        )
-        conn.execute(
-            "DELETE FROM extracted_sessions WHERE session_id = ?", (session_code,)
-        )
-        conn.commit()
-
-    # Parse with v3 parser
-    parsed = parse_reddit_post(post["title"], post.get("content", ""))
-
-    # Insert reddit source
-    source_id = insert_reddit_source(conn, post)
-    print(f"  Source: {source_id}")
-
-    # Insert session
-    session_db_id = insert_extracted_session(
-        conn, source_id, session_code, parsed, post["title"]
-    )
-    if not session_db_id:
-        print(f"  Error: Could not insert session {session_code}")
-        return
-    print(f"  Session: {session_code} (DB ID: {session_db_id})")
-
-    # Insert blocks and exercises
-    for block_idx, block in enumerate(parsed.get("blocks", []), start=1):
-        block_id = f"{session_code}-B{block_idx}"
-        block_db_id = insert_extracted_block(
-            conn, block_id, session_db_id, block_idx, block
-        )
-        if not block_db_id:
-            continue
-        print(f"    Block: {block_id} ({block.get('type', 'unknown')})")
-
-        # Insert exercises
-        for ex_idx, ex in enumerate(block.get("exercises", []), start=1):
-            detail_id = f"{block_id}-E{ex_idx}"
-            insert_extracted_exercise(
-                conn, detail_id, session_db_id, block_db_id, ex_idx, ex
+        existing = cursor.fetchone()
+        if existing:
+            conn.execute(
+                "DELETE FROM extracted_exercises WHERE session_id = ?",
+                (existing["id"],),
             )
-            reps = ex.get("reps", "?")
-            print(f"      {ex_idx}. {ex.get('exercise_name', 'Unknown')} ({reps} reps)")
+            conn.execute(
+                "DELETE FROM extracted_blocks WHERE session_id = ?", (existing["id"],)
+            )
+            conn.execute(
+                "DELETE FROM extracted_sessions WHERE session_id = ?", (session_code,)
+            )
 
-    conn.commit()
+        # Parse with v2 parser
+        parsed = parse_reddit_post(post["title"], post.get("content", ""))
+
+        # Insert reddit source
+        source_id = insert_reddit_source(conn, post)
+        print(f"  Source: {source_id}")
+
+        # Insert session
+        session_db_id = insert_extracted_session(
+            conn, source_id, session_code, parsed, post["title"]
+        )
+        if not session_db_id:
+            print(f"  Error: Could not insert session {session_code}")
+            return
+        print(f"  Session: {session_code} (DB ID: {session_db_id})")
+
+        # Insert blocks and exercises
+        for block_idx, block in enumerate(parsed.get("blocks", []), start=1):
+            block_id = f"{session_code}-B{block_idx}"
+            block_db_id = insert_extracted_block(
+                conn, block_id, session_db_id, block_idx, block
+            )
+            if not block_db_id:
+                continue
+            print(f"    Block: {block_id} ({block.get('type', 'unknown')})")
+
+            # Insert exercises
+            for ex_idx, ex in enumerate(block.get("exercises", []), start=1):
+                detail_id = f"{block_id}-E{ex_idx}"
+                insert_extracted_exercise(
+                    conn, detail_id, session_db_id, block_db_id, ex_idx, ex
+                )
+                reps = ex.get("reps", "?")
+                print(
+                    f"      {ex_idx}. {ex.get('exercise_name', 'Unknown')} ({reps} reps)"
+                )
 
 
 def main():

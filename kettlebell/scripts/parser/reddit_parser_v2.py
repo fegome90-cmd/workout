@@ -14,7 +14,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 logger = logging.getLogger(__name__)
 
@@ -77,10 +77,9 @@ COMPOUND_RESTORE = {v: k for k, v in PROTECT_COMPOUNDS.items()}
 
 # Valid exercise patterns
 VALID_EXERCISE_PATTERNS = [
-    r"(swings?|cleans?|press|snatch|jerks?|squats?|rows?|dips?)",
-    r"(deadlifts?|goodmorning|halos?|extensions?|shrugs?|picks?)",
-    r"(push\s*ups?|pull\s*ups?|chin\s*ups?|planks?)",
-    r"(fsq|front\s*squats?)",
+    r"(swings?|cleans?|press|snatch|jerks?|squats?|rows?|dips?|halos?|extensions?)",
+    r"(deadlifts?|goodmorning|shrugs?|picks?|push\s*ups?|pull\s*ups?|chin\s*ups?|planks?)",
+    r"(fsq|front\s*squats?|oapu|one\s*arm\s*push\s*ups?)",
 ]
 
 
@@ -163,6 +162,8 @@ def protect_compounds(text: str) -> str:
 
 
 def restore_compounds(text: str) -> str:
+    if "\x00" not in text:
+        return text
     for placeholder, phrase in COMPOUND_RESTORE.items():
         escaped = re.escape(placeholder)
         if re.search(escaped, text, re.IGNORECASE):
@@ -408,6 +409,14 @@ def extract_exercise_units(block: dict[str, Any]) -> list[ParseResult]:
 
 
 # === STAGE 4: CLASSIFICATION WITH CONFIDENCE SCORING ===
+# Confidence score components (sum ≤ 1.0)
+CONF_PATTERN_MATCH = 0.4  # Matches VALID_EXERCISE_PATTERNS regex
+CONF_HAS_REPS = 0.3  # Has numeric rep count > 0
+CONF_HAS_LOAD = 0.2  # Has embedded weight/load
+CONF_NOT_NOISE = 0.1  # Baseline for non-noise tokens
+CONFIDENCE_MIN = 0.5  # Below this → unresolved, filtered out
+
+
 def classify_exercise(result: ParseResult) -> ParseResult:
     """
     Classify exercise and assign confidence score.
@@ -424,19 +433,19 @@ def classify_exercise(result: ParseResult) -> ParseResult:
     # Score: Known exercise pattern
     for pattern in VALID_EXERCISE_PATTERNS:
         if re.search(pattern, name, re.IGNORECASE):
-            confidence += 0.4
+            confidence += CONF_PATTERN_MATCH
             break
 
     # Score: Has rep count
     if result.reps and result.reps > 0:
-        confidence += 0.3
+        confidence += CONF_HAS_REPS
 
     # Score: Has load info
     if result.load_kg:
-        confidence += 0.2
+        confidence += CONF_HAS_LOAD
 
     # Score: Not noise
-    confidence += 0.1
+    confidence += CONF_NOT_NOISE
 
     # Cap at 1.0
     result.confidence = min(confidence, 1.0)
@@ -465,6 +474,9 @@ def parse_reddit_post(title: str, content: str = "") -> dict[str, Any]:
     """
     # Stage 1: Session segmentation
     metadata = segment_session(title)
+    logger.debug(
+        "Session: %s type=%s load=%s", metadata.date_raw, metadata.session_type, metadata.main_load
+    )
 
     # Stage 2: Block segmentation (each ➕ = separate block)
     blocks_raw = detect_blocks(metadata.title_remainder)
@@ -495,7 +507,7 @@ def parse_reddit_post(title: str, content: str = "") -> dict[str, Any]:
             }
         )
 
-    total_exercises = sum(len(b["exercises"]) for b in blocks)
+    total_exercises = sum(len(cast("list[dict[str, Any]]", b["exercises"])) for b in blocks)
 
     return {
         "session_date_raw": metadata.date_raw,
