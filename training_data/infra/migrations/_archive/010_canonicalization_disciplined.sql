@@ -67,13 +67,13 @@ VALUES ('Shrugs', '["Shrug", "KB Shrugs"]', 'pull', '["traps", "upper_back"]', '
 INSERT INTO exercise_dictionary (canonical_name, aliases, movement_pattern, primary_muscles, equipment_type, description, is_verified)
 VALUES ('Kickstand Row', '["Kickstand Rows"]', 'pull', '["back", "biceps", "core"]', 'kettlebell_single', 'Single arm row in kickstand stance', 0);
 
--- tricep extension: press_vertical (semantic fix pending in Fase 2, current: core_stability)
+-- tricep extension: press_vertical (overhead pressing movement)
 INSERT INTO exercise_dictionary (canonical_name, aliases, movement_pattern, primary_muscles, equipment_type, description, is_verified)
-VALUES ('Tricep Extension', '["Tricep Extensions"]', 'core_stability', '["triceps"]', 'kettlebell_single', 'Tricep isolation extension (NOTE: semantic fix to press_vertical pending in Fase 2)', 0);
+VALUES ('Tricep Extension', '["Tricep Extensions"]', 'press_vertical', '["triceps"]', 'kettlebell_single', 'Tricep isolation extension - overhead pressing movement', 0);
 
--- bottoms up press: hinge (current mapping, semantic fix pending in Fase 2)
+-- bottoms up press: press_vertical (overhead pressing with inverted kettlebell)
 INSERT INTO exercise_dictionary (canonical_name, aliases, movement_pattern, primary_muscles, equipment_type, description, is_verified)
-VALUES ('Bottoms Up Press', '["BU Press"]', 'hinge', '["shoulders", "core", "grip"]', 'kettlebell_single', 'Press with kettlebell inverted (NOTE: semantic fix to press_vertical pending in Fase 2)', 0);
+VALUES ('Bottoms Up Press', '["BU Press"]', 'press_vertical', '["shoulders", "core", "grip"]', 'kettlebell_single', 'Press with kettlebell inverted - overhead pressing movement', 0);
 
 -- ============================================================
 -- BUCKET 3: UNRESOLVED/AMBIGUOUS

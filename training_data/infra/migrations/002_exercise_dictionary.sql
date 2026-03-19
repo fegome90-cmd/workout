@@ -4,8 +4,8 @@
 INSERT INTO exercise_dictionary (canonical_name, aliases, movement_pattern, primary_muscles, equipment_type, description, is_verified) VALUES
 -- Ballistic movements
 ('Swing', '["Swings", "KB Swing", "Kettlebell Swing"]', 'hinge', '["posterior_chain", "glutes", "hamstrings"]', 'kettlebell_double', 'Two-handed or double kettlebell swing', 1),
-('Half Snatch', '["Half Snatches"]', 'ballistic', '["full_body", "shoulders", "hips"]', 'kettlebell_double', 'Snatch to rack position without overhead lockout', 1),
-('Snatch', '["Snatches"]', 'ballistic', '["full_body", "shoulders", "explosive"]', 'kettlebell_single', 'Full snatch from ground to overhead', 1),
+('Half Snatch', '["Half Snatches"]', 'hinge', '["full_body", "shoulders", "hips"]', 'kettlebell_double', 'Snatch to rack position without overhead lockout', 1),
+('Snatch', '["Snatches"]', 'hinge', '["full_body", "shoulders", "explosive"]', 'kettlebell_single', 'Full snatch from ground to overhead', 1),
 ('Clean', '["Cleans", "Dead Clean", "Dead Cleans"]', 'pull', '["posterior_chain", "biceps", "back"]', 'kettlebell_double', 'Kettlebell clean to rack position', 1),
 ('Push Press', '["Push Presses"]', 'press_vertical', '["shoulders", "triceps", "legs"]', 'kettlebell_single', 'Press with leg drive assistance', 1),
 ('Clean & Press', '["Clean and Press", "Clean & Press"]', 'complex_mixed', '["full_body"]', 'kettlebell_single', 'Clean followed by strict press', 1),
