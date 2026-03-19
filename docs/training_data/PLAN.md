@@ -1,8 +1,8 @@
 # PLAN: Indexar Training Data a BD sin romper el CLI
 
 **Fecha:** 2026-03-19
-**Estado:** Propuesto (requiere aprobación)
-**Skills aplicados:** database-migrations, sqlite-ops, python-cli-patterns
+**Estado:** ✅ **COMPLETADO**
+**Skills aplicados:** database-migrations, sqlite-ops, python-cli-patterns, skills-hub
 
 ---
 
@@ -372,3 +372,47 @@ CREATE TABLE IF NOT EXISTS workout_presets (
 | [EXERCISE_INDEX.md](exercises/EXERCISE_INDEX.md) | ~110 ejercicios únicos para indexar |
 | `training_data/infra/schema/core.sql` | Schema actual de la BD |
 | `training_data/src/cli.py` | CLI que NO debe romperse |
+
+---
+
+## ✅ Estado Final (2026-03-19)
+
+### Métricas Alcanzadas
+
+| Componente | Antes | Después | Delta |
+|------------|-------|---------|-------|
+| **Exercises** | 23 | 92 | +69 |
+| **Exercise Dictionary** | 34 | 97 | +63 |
+| **Week Templates** | 1 | 7 | +6 |
+| **Day Templates** | 7 | 29 | +22 |
+| **Muscle Groups** | 0 | 15 | +15 |
+| **Exercise Muscles** | 0 | 262 | +262 |
+| **Workout Presets** | 0 | 4 | +4 |
+| **Training Cycles** | 0 | 1 | +1 |
+
+### Migraciones Aplicadas
+
+| Migration | Descripción |
+|-----------|-------------|
+| 008 | Exercise codes + 69 new exercises + 6 week templates |
+| 009 | Generator tables (muscle_groups, workout_presets, exercise_muscles) |
+| 010 | Disciplined canonicalization (3-bucket movement pattern) |
+| 011 | Complete remaining 13 exercise_muscles mappings |
+| 012 | Sync exercise_dictionary with exercises (100% coverage) |
+
+### Verificación Final
+
+```
+PRAGMA integrity_check → ok
+PRAGMA foreign_key_check → (empty, no violations)
+CLI commands: week, day, exercises → ✅ Functional
+```
+
+### Skills Utilizados
+
+| Skill | Uso |
+|-------|-----|
+| `database-migrations` | Safety checklist, rollback patterns |
+| `sqlite-ops` | WAL mode, FK enforcement, integrity checks |
+| `skills-hub` | Discovery de skills relevantes por fase |
+| `article-writing` | Documentación final, changelog |
