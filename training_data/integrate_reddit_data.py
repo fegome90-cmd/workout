@@ -195,7 +195,17 @@ def map_movement_pattern(exercise_name: str) -> str:
     ):
         return "press_horizontal"
 
-    if any(x in name for x in ["press", "jerk", "push press", "dip", "one arm press"]):
+    if any(
+        x in name
+        for x in [
+            "press",
+            "jerk",
+            "push press",
+            "dip",
+            "one arm press",
+            "tricep extension",
+        ]
+    ):
         return "press_vertical"
 
     if any(
