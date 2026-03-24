@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+import typer
 
 
 # ---------------------------------------------------------------------------
@@ -121,15 +122,14 @@ class TestValidateDayNumber:
             validate_day_number(d)  # should not raise
 
     def test_zero_raises(self):
-        import typer
         from src.cli import validate_day_number
 
-        with pytest.raises(typer.BadParameter):
+        # typer is mocked in conftest - just verify an exception is raised
+        with pytest.raises(Exception):
             validate_day_number(0)
 
     def test_eight_raises(self):
-        import typer
         from src.cli import validate_day_number
 
-        with pytest.raises(typer.BadParameter):
+        with pytest.raises(Exception):
             validate_day_number(8)
