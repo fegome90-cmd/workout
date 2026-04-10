@@ -3,7 +3,10 @@ import os
 import sqlite3
 from pathlib import Path
 
-DEFAULT_DB_PATH = "data/workouts.db"
+DEFAULT_DB_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), 
+    "training_data/data/training.db"
+)
 logger = logging.getLogger(__name__)
 
 

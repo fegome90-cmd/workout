@@ -236,13 +236,16 @@ def parse_post(post_data: dict[str, Any]) -> ParsedPost:
             }
         )
 
-    return {
-        "session_date_raw": session_date,
-        "session_type_raw": session_type or extract_session_type(title),
-        "reddit_url": url,
-        "scraped_at": datetime.now().isoformat(),
-        "blocks": blocks,
-    }
+    return cast(
+        ParsedPost,
+        {
+            "session_date_raw": session_date,
+            "session_type_raw": session_type,
+            "reddit_url": url,
+            "scraped_at": datetime.now().isoformat(),
+            "blocks": blocks,
+        },
+    )
 
 
 def parse_posts(posts: list[dict[str, Any]]) -> list[ParsedPost]:
