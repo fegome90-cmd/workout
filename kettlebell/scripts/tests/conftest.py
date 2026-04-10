@@ -11,7 +11,7 @@ sys.path.insert(0, str(scripts_path))
 
 from scripts.cli.models.enums import DayType, Emphasis  # noqa: E402
 from scripts.cli.models.session import Session  # noqa: E402
-from scripts.cli.models.weights import PairWeight, SingleWeight, HeavyWeight  # noqa: E402
+from scripts.cli.models.weights import HeavyWeight, PairWeight, SingleWeight  # noqa: E402
 
 
 # Factory for creating test sessions

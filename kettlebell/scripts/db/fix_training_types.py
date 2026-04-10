@@ -1,6 +1,7 @@
-import sqlite3
 import os
+import sqlite3
 import sys
+
 
 def main():
     current_dir = os.path.dirname(os.path.abspath(__file__))

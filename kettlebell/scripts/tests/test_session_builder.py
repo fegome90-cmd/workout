@@ -11,7 +11,7 @@ import pytest  # noqa: E402
 from scripts.cli.generators.session_builder import build_session  # noqa: E402
 from scripts.cli.models.enums import DayType, Emphasis  # noqa: E402
 from scripts.cli.models.session import Session, ValidSession  # noqa: E402
-from scripts.cli.models.weights import PairWeight, SingleWeight, HeavyWeight  # noqa: E402
+from scripts.cli.models.weights import HeavyWeight, PairWeight, SingleWeight  # noqa: E402
 
 
 class TestSessionBuilder:

@@ -8,13 +8,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import pyfiglet
+from bangen import render_section
 from rich import box
 from rich.console import Console, Group
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
-
-from bangen import render_section
 
 APP_NAME = "kettlebell-tracker"
 VERSION = "0.2.0"
