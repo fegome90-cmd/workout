@@ -1,40 +1,19 @@
 """Generator for Block A (main circuit)."""
 
+import sqlite3
+from collections.abc import Mapping
+
 from scripts.cli.models.enums import DayType
 from scripts.cli.models.session import Block, Exercise
+from scripts.db.crud import get_random_exercise_by_pattern
 
-# Mapping of DayType to Block A exercises (name, reps)
-BLOCK_A_TEMPLATES: dict[DayType, list[tuple[str, int]]] = {
-    DayType.PRACTICE: [
-        ("Swings", 5),
-        ("Half Snatches", 5),
-        ("Strict Press", 5),
-        ("Cleans", 5),
-    ],
-    DayType.STRENGTH: [
-        ("Snatches", 5),
-        ("Strict Press", 5),
-        ("Cleans", 5),
-        ("Front Squats", 5),
-    ],
-    DayType.STRENGTH_ENDURANCE: [
-        ("Swings", 6),
-        ("Half Snatches", 6),
-        ("Strict Press", 6),
-        ("Front Squats", 6),
-    ],
-    DayType.WORK_CAPACITY: [
-        ("Swings", 10),
-        ("Cleans", 5),
-        ("Push Press", 5),
-        ("Front Squats", 5),
-    ],
-    DayType.DAILY_WORK: [
-        ("Dead Cleans", 5),
-        ("Strict Press", 5),
-        ("Front Squats", 5),
-        ("Swings", 5),
-    ],
+# Default reps per position (Hinge, Pull, Press, Squat) by DayType
+DAY_TYPE_REPS: Mapping[DayType, tuple[int, int, int, int]] = {
+    DayType.PRACTICE: (5, 5, 5, 5),
+    DayType.STRENGTH: (5, 5, 5, 5),
+    DayType.STRENGTH_ENDURANCE: (6, 6, 6, 6),
+    DayType.WORK_CAPACITY: (10, 6, 5, 5),
+    DayType.DAILY_WORK: (5, 5, 5, 5),
 }
 
 # Default rounds by day type
@@ -57,6 +36,7 @@ DEFAULT_REST: dict[DayType, int] = {
 
 
 def generate_block_a(
+    conn: sqlite3.Connection,
     day_type: DayType,
     pair_weight: int,
     rounds: int | None = None,
@@ -76,18 +56,28 @@ def generate_block_a(
     Raises:
         ValueError: If day_type has no template defined.
     """
-    template = BLOCK_A_TEMPLATES.get(day_type)
-    if template is None:
-        raise ValueError(f"No template defined for day_type: {day_type}")
-    exercises = tuple(
-        Exercise(name=name, reps=reps, sets=1, load_kg=pair_weight)
-        for name, reps in template
-    )
+    reps_tuple = DAY_TYPE_REPS.get(day_type, (5, 5, 5, 5))
+    patterns = ["hinge", "pull", "press_vertical", "squat"]
+    exercises = []
+
+    for idx, pattern in enumerate(patterns):
+        ex_data = get_random_exercise_by_pattern(conn, pattern, "kettlebell_double")
+        if not ex_data:
+            ex_data = get_random_exercise_by_pattern(conn, pattern)
+        
+        name = ex_data["canonical_name"] if ex_data else f"Fallback {pattern.capitalize()}"
+        reps = reps_tuple[idx]
+        
+        exercises.append(
+            Exercise(name=name, reps=reps, sets=1, load_kg=pair_weight)
+        )
+
+    exercises_tuple = tuple(exercises)
 
     return Block(
         name="Block A: Circuit",
         block_type="main",
-        exercises=exercises,
+        exercises=exercises_tuple,
         rounds=rounds if rounds is not None else DEFAULT_ROUNDS[day_type],
         rest_seconds=rest_seconds if rest_seconds is not None else DEFAULT_REST[day_type],
     )

@@ -108,7 +108,7 @@ def insert_exercise(
         exercise_data,
     )
     conn.commit()
-    return detail_id
+    return str(detail_id)
 
 
 def get_session_by_url(conn: sqlite3.Connection, reddit_url: str) -> dict[str, Any] | None:
@@ -142,4 +142,35 @@ def get_exercises_by_block(conn: sqlite3.Connection, block_id: str) -> list[dict
         "SELECT * FROM exercise_detail WHERE block_id = ? ORDER BY exercise_order",
         (block_id,),
     )
+    return [dict(row) for row in cursor.fetchall()]
+
+
+def get_random_exercise_by_pattern(
+    conn: sqlite3.Connection, pattern: str, equipment: str | None = None
+) -> dict[str, Any] | None:
+    """Get a random exercise matching a movement pattern and optionally equipment."""
+    query = "SELECT * FROM exercise_dictionary WHERE movement_pattern = ?"
+    params = [pattern]
+
+    if equipment:
+        query += " AND equipment_type = ?"
+        params.append(equipment)
+
+    query += " ORDER BY RANDOM() LIMIT 1"
+
+    cursor = conn.execute(query, params)
+    row = cursor.fetchone()
+    return dict(row) if row else None
+
+
+def get_exercises_by_role(conn: sqlite3.Connection, role: str) -> list[dict[str, Any]]:
+    """Helper to query exercises that might fit a 'role' like finisher or accessory."""
+    if role == "finisher":
+        query = "SELECT * FROM exercise_dictionary WHERE movement_pattern IN ('conditioning', 'carry', 'core_stability')"
+    elif role == "accessory":
+        query = "SELECT * FROM exercise_dictionary WHERE movement_pattern NOT IN ('hinge', 'squat')"
+    else:
+        query = "SELECT * FROM exercise_dictionary"
+
+    cursor = conn.execute(query)
     return [dict(row) for row in cursor.fetchall()]
