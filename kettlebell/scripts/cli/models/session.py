@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .enums import DayType, Emphasis
+from .weights import HeavyWeight, PairWeight, SingleWeight
 
 
 @dataclass(frozen=True)
@@ -34,14 +35,17 @@ class Block:
 
 @dataclass
 class Session:
-    """A complete workout session."""
+    """A complete workout session (legacy, kept for backward compat).
+
+    Prefer DraftSession + ValidSession for new code.
+    """
 
     title: str
     day_type: DayType
     emphasis: Emphasis
-    pair_weight: int
-    single_weight: int
-    heavy_weight: int
+    pair_weight: PairWeight
+    single_weight: SingleWeight
+    heavy_weight: HeavyWeight
     block_a: Block | None = None
     accessory: Block | None = None
     block_b: Block | None = None
@@ -78,3 +82,52 @@ class Session:
             if block:
                 total += block.total_reps()
         return total
+
+    def complete(self) -> "ValidSession":
+        """Convert to ValidSession after validation.
+
+        Raises:
+            ValueError: If session is not complete or invalid.
+        """
+        self.validate()
+        # After validate(), blocks are guaranteed non-None
+        assert self.block_a is not None
+        assert self.accessory is not None
+        assert self.block_b is not None
+        return ValidSession(
+            title=self.title,
+            day_type=self.day_type,
+            emphasis=self.emphasis,
+            pair_weight=self.pair_weight,
+            single_weight=self.single_weight,
+            heavy_weight=self.heavy_weight,
+            block_a=self.block_a,
+            accessory=self.accessory,
+            block_b=self.block_b,
+        )
+
+
+@dataclass(frozen=True)
+class ValidSession:
+    """A validated workout session — all blocks guaranteed present.
+
+    Construct via Session.complete() or DraftSession.complete().
+    """
+
+    title: str
+    day_type: DayType
+    emphasis: Emphasis
+    pair_weight: PairWeight
+    single_weight: SingleWeight
+    heavy_weight: HeavyWeight
+    block_a: Block
+    accessory: Block
+    block_b: Block
+
+    def total_volume(self) -> int:
+        """Calculate total reps for the session."""
+        return (
+            self.block_a.total_reps()
+            + self.accessory.total_reps()
+            + self.block_b.total_reps()
+        )
