@@ -35,7 +35,7 @@ export interface Session {
 }
 
 export interface SessionsData {
-  sessions: Session[];
+  sessions: Array<Session>;
   lastUpdated: string | null;
   source: string;
 }
@@ -44,7 +44,7 @@ export function useSessions() {
   const data = sessionsData as SessionsData;
 
   return {
-    sessions: data.sessions || [],
+    sessions: data.sessions || new Array<Session>(),
     lastUpdated: data.lastUpdated,
     source: data.source,
     isEmpty: !data.sessions?.length,

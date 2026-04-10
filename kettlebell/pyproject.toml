@@ -9,6 +9,9 @@ dependencies = [
     "rich>=13.0.0",
     "typer[rich]>=0.9.0",
     "pyyaml>=6.0.0",
+    "fastapi[standard]>=0.135.3",
+    "uvicorn>=0.43.0",
+    "bangen @ file:///Users/felipe_gonzalez/Developer/bangen_dope",
 ]
 
 [project.optional-dependencies]
