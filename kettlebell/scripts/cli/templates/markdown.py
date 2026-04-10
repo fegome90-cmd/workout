@@ -3,16 +3,11 @@
 import re
 from datetime import date
 
-from scripts.cli.models.session import Session
+from scripts.cli.models.session import ValidSession
 
 
-def render_session_markdown(session: Session) -> str:
+def render_session_markdown(session: ValidSession) -> str:
     """Render a session as a simple markdown file."""
-    # Ensure blocks exist (already validated in Session.validate but Mypy needs hint)
-    assert session.block_a is not None
-    assert session.accessory is not None
-    assert session.block_b is not None
-
     block_a = session.block_a
     accessory = session.accessory
     block_b = session.block_b

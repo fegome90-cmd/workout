@@ -3,21 +3,16 @@
 from datetime import date, datetime
 
 from scripts.cli.models.enums import DayType, Emphasis
-from scripts.cli.models.session import Session
+from scripts.cli.models.session import ValidSession
 
 
 def render_vault_session(
-    session: Session,
+    session: ValidSession,
     week: int = 1,
     day: int = 1,
     status: str = "planned"
 ) -> str:
     """Render session in full Obsidian Vault format."""
-    # Ensure blocks exist (already validated in Session.validate but Mypy needs hint)
-    assert session.block_a is not None
-    assert session.accessory is not None
-    assert session.block_b is not None
-
     block_a = session.block_a
     accessory = session.accessory
     block_b = session.block_b
@@ -137,8 +132,13 @@ def _render_finisher(exercise, index: int) -> str:
     label = labels[index - 1] if index <= len(labels) else str(index)
 
     load_str = f"{exercise.load_kg}kg" if exercise.load_kg else "BW"
+    title = exercise.name
+    if title.startswith(f"{label}: "):
+        heading = title
+    else:
+        heading = f"{label}: {title}"
 
-    return f"""### {label}: {exercise.name}
+    return f"""### {heading}
 - **Peso**: {load_str}
 - **Esquema**: {exercise.notes}
 - **Notas post-sesión**:"""

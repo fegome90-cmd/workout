@@ -5,7 +5,9 @@ from scripts.cli.generators.accessory import generate_accessory
 from scripts.cli.generators.block_a import generate_block_a
 from scripts.cli.generators.block_b import generate_block_b
 from scripts.cli.models.enums import DayType, Emphasis
-from scripts.cli.models.session import Session
+from scripts.cli.models.session import ValidSession
+from scripts.cli.models.weights import PairWeight, SingleWeight, HeavyWeight
+from scripts.db.connection import get_connection
 
 
 def _validate_weights(pair: int, single: int, heavy: int) -> None:
@@ -32,7 +34,7 @@ def build_session(
     heavy_weight: int,
     rounds: int | None = None,
     rest_seconds: int | None = None,
-) -> Session:
+) -> ValidSession:
     """Build a complete session with all blocks.
 
     Args:
@@ -46,7 +48,7 @@ def build_session(
         rest_seconds: Override default rest for Block A
 
     Returns:
-        Complete validated Session
+        ValidSession with all blocks guaranteed present
 
     Raises:
         ValueError: If session structure is invalid
@@ -58,30 +60,38 @@ def build_session(
         heavy=heavy_weight,
     )
 
-    session = Session(
-        title=title,
-        day_type=day_type,
-        emphasis=emphasis,
-        pair_weight=pair_weight,
-        single_weight=single_weight,
-        heavy_weight=heavy_weight,
-    )
+    conn = get_connection()
 
-    # Build blocks
-    session.block_a = generate_block_a(
+    # Construct branded types
+    pw = PairWeight(pair_weight)
+    sw = SingleWeight(single_weight)
+    hw = HeavyWeight(heavy_weight)
+
+    # Build all blocks
+    block_a = generate_block_a(
+        conn=conn,
         day_type=day_type,
         pair_weight=pair_weight,
         rounds=rounds,
         rest_seconds=rest_seconds,
     )
-    session.accessory = generate_accessory(emphasis=emphasis)
-    session.block_b = generate_block_b(
+    accessory = generate_accessory(conn=conn, emphasis=emphasis)
+    block_b = generate_block_b(
+        conn=conn,
         emphasis=emphasis,
         single_weight=single_weight,
         heavy_weight=heavy_weight,
     )
 
-    # Validate
-    session.validate()
-
-    return session
+    # Construct validated session directly
+    return ValidSession(
+        title=title,
+        day_type=day_type,
+        emphasis=emphasis,
+        pair_weight=pw,
+        single_weight=sw,
+        heavy_weight=hw,
+        block_a=block_a,
+        accessory=accessory,
+        block_b=block_b,
+    )

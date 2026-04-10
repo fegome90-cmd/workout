@@ -5,6 +5,8 @@ from rich.panel import Panel
 from rich.progress import BarColumn, Progress, SpinnerColumn, TaskProgressColumn, TextColumn
 from rich.table import Table
 
+from scripts.cli.models.session import ValidSession
+
 # Global console instance
 console = Console()
 
@@ -40,7 +42,7 @@ def create_progress() -> Progress:
     )
 
 
-def _add_block_a_rows(table: Table, session) -> None:
+def _add_block_a_rows(table: Table, session: ValidSession) -> None:
     """Add rows for Block A to the table."""
     for ex in session.block_a.exercises:
         table.add_row(
@@ -53,7 +55,7 @@ def _add_block_a_rows(table: Table, session) -> None:
     table.add_row("", "", "", "", "")
 
 
-def _add_accessory_rows(table: Table, session) -> None:
+def _add_accessory_rows(table: Table, session: ValidSession) -> None:
     """Add rows for Accessory exercises to the table."""
     if not session.accessory or not session.accessory.exercises:
         return
@@ -70,7 +72,7 @@ def _add_accessory_rows(table: Table, session) -> None:
     table.add_row("", "", "", "", "")
 
 
-def _add_block_b_rows(table: Table, session) -> None:
+def _add_block_b_rows(table: Table, session: ValidSession) -> None:
     """Add rows for Block B finishers to the table."""
     if not session.block_b or not session.block_b.exercises:
         return
@@ -96,7 +98,7 @@ def _add_block_b_rows(table: Table, session) -> None:
         )
 
 
-def print_session_preview_table(session) -> Table:
+def print_session_preview_table(session: ValidSession) -> Table:
     """Create a Rich table for session preview.
 
     Args:
@@ -127,7 +129,7 @@ def print_session_preview_table(session) -> Table:
     return table
 
 
-def print_session_summary(session) -> Panel:
+def print_session_summary(session: ValidSession) -> Panel:
     """Create a Rich panel with session summary.
 
     Args:
