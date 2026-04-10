@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#fbfbf9">
+<title>Kettlebell Workout System - Informe de Arquitectura</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js" integrity="sha384-tI0sDqjGJcqrQ8e/XKiQGS+ee11v5knTNWx2goxMBxe4DO9U0uKlfxJtYB9ILZ4j" crossorigin="anonymous"
+  onerror="document.querySelectorAll('.mermaid-container').forEach(c => { c.innerHTML = '<div style=\'padding:2rem;color:#111;background:#ffd2c7;border:2px solid #111;box-shadow:8px 8px 0 #111\'><strong>Error: Mermaid CDN failed to load.</strong><br>Check your internet connection and reload.</div>'; })"></script>
+<style>
+  :root {
+    --bg: #f6f6f1;
+    --surface: #fbfbf9;
+    --surface-2: #efece4;
+    --surface-3: #fff0b3;
+    --border: #111111;
+    --text: #1c293c;
+    --text-muted: #495463;
+    --accent: #432dd7;
+    --green: #16a34a;
+    --red: #dc2626;
+    --orange: #d97706;
+    --purple: #432dd7;
+    --cyan: #0ea5b7;
+    --pink: #ff6aa2;
+    --yellow: #fdc800;
+    --font-sans: Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: 'JetBrains Mono', 'SFMono-Regular', 'SF Mono', Consolas, monospace;
+    --shadow-2: 2px 2px 0 0 var(--border);
+    --shadow-4: 4px 4px 0 0 var(--border);
+    --shadow-8: 8px 8px 0 0 var(--border);
+    --shadow-12: 12px 12px 0 0 var(--border);
+  }
+
+  *,
+  *::before,
+  *::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    border-radius: 0;
+  }
+
+  ::selection {
+    background: var(--yellow);
+    color: var(--text);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(rgba(17, 17, 17, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(17, 17, 17, 0.06) 1px, transparent 1px);
+    background-size: 32px 32px;
+    color: var(--text);
+    line-height: 1.6;
+    padding: 24px;
+  }
+
+  body::before {
+    content: none;
+  }
+
+  header,
+  nav,
+  main {
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    max-width: 1400px;
+    margin: 0 auto;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-12);
+    padding: 32px;
+  }
+
+  .hero-kicker {
+    display: inline-block;
+    margin-bottom: 24px;
+    padding: 4px 12px;
+    background: var(--yellow);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-4);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.9fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .hero-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+  }
+
+  header h1 {
+    font-family: var(--font-sans);
+    font-size: clamp(2.1875rem, 6vw, 4rem);
+    font-weight: 900;
+    line-height: 0.92;
+    text-transform: uppercase;
+    letter-spacing: -0.03em;
+    max-width: 10ch;
+  }
+
+  .hero-summary {
+    margin-top: 16px;
+    max-width: 58ch;
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    color: var(--text-muted);
+  }
+
+  .hero-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  .hero-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-2);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .hero-panel {
+    background: var(--surface-2);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-8);
+    padding: 24px;
+  }
+
+  .hero-panel-title {
+    font-family: var(--font-sans);
+    font-size: 1.3125rem;
+    font-weight: 800;
+    line-height: 1;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .hero-stat {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-4);
+    padding: 12px;
+  }
+
+  .hero-stat-label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .hero-stat-value {
+    display: block;
+    margin-top: 4px;
+    font-family: var(--font-sans);
+    font-size: 1.6875rem;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .hero-note {
+    margin-top: 16px;
+    padding: 16px;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-left: 8px solid var(--accent);
+    box-shadow: var(--shadow-4);
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  nav {
+    max-width: 1400px;
+    margin: 24px auto 0;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-8);
+    display: flex;
+    gap: 12px;
+    padding: 16px;
+    overflow-x: auto;
+    position: sticky;
+    top: 24px;
+    z-index: 10;
+  }
+
+  nav button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    background: var(--surface-2);
+    border: 2px solid var(--border);
+    color: var(--text-muted);
+    padding: 12px 16px;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: var(--shadow-4);
+    transition:
+      transform 120ms ease,
+      box-shadow 120ms ease,
+      background-color 120ms ease,
+      color 120ms ease;
+    white-space: nowrap;
+  }
+
+  nav button:hover {
+    color: var(--text);
+    transform: translate(2px, 2px);
+    box-shadow: var(--shadow-2);
+  }
+
+  nav button:focus-visible {
+    outline: 2px solid var(--border);
+    outline-offset: 4px;
+    background: var(--surface-3);
+  }
+
+  nav button.active {
+    background: var(--yellow);
+    color: var(--text);
+    transform: translate(4px, 4px);
+    box-shadow: none;
+  }
+
+  main {
+    padding: 24px 0 40px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .diagram {
+    display: block;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-12);
+    padding: 32px;
+    position: relative;
+  }
+
+  .diagram.rendered:not(.active) { display: none; }
+  .diagram.active { display: block; }
+
+  .diagram::before {
+    content: '';
+    position: absolute;
+    top: -18px;
+    left: 24px;
+    width: 132px;
+    height: 18px;
+    background: var(--section-accent, var(--yellow));
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-4);
+  }
+
+  #overview { --section-accent: var(--yellow); }
+  #session-create { --section-accent: var(--yellow); }
+  #generator { --section-accent: var(--yellow); }
+  #database { --section-accent: var(--yellow); }
+  #gaps { --section-accent: var(--yellow); }
+
+  .diagram-header {
+    margin-bottom: 24px;
+    padding-right: 24px;
+    max-width: 70ch;
+  }
+
+  .diagram-header h2 {
+    font-family: var(--font-sans);
+    font-size: clamp(1.6875rem, 3vw, 2.1875rem);
+    font-weight: 900;
+    line-height: 1;
+    margin-bottom: 12px;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+  }
+
+  .diagram-header p {
+    max-width: 60ch;
+    color: var(--text-muted);
+    font-size: 0.98rem;
+    line-height: 1.55;
+  }
+
+  .mermaid-container {
+    background: #fffdf8;
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-8);
+    padding: 24px;
+    overflow-x: auto;
+  }
+
+  .mermaid-container svg {
+    height: auto;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+  }
+
+  .stat-card {
+    background: linear-gradient(180deg, var(--surface) 0%, #f6efe4 100%);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-8);
+    padding: 20px;
+    min-height: 148px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .stat-card .label {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .stat-card .value {
+    font-family: var(--font-sans);
+    font-size: clamp(1.6875rem, 4vw, 2.1875rem);
+    font-weight: 900;
+    line-height: 1;
+    margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-card .detail {
+    margin-top: 12px;
+    max-width: 30ch;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+  }
+
+  .gap-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 24px;
+  }
+
+  .gap-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-8);
+    padding: 24px;
+  }
+
+  .gap-card h3 {
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .gap-card .exists,
+  .gap-card .missing {
+    color: var(--text);
+  }
+
+  .gap-card ul {
+    list-style: none;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  .gap-card li {
+    padding: 0.4rem 0;
+    padding-left: 1.25rem;
+    position: relative;
+  }
+
+  .gap-card .exists li::before,
+  .gap-card .missing li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.85rem;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--border);
+  }
+
+  .gap-card .exists li::before { background: var(--green); }
+  .gap-card .missing li::before { background: var(--red); }
+
+  .priority-list {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-8);
+    padding: 24px;
+    margin-top: 24px;
+  }
+
+  .priority-list h3 {
+    margin-bottom: 16px;
+    font-family: var(--font-sans);
+    font-size: 1.6875rem;
+    font-weight: 900;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .priority-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 2px solid rgba(17, 17, 17, 0.12);
+  }
+
+  .priority-item:last-child { border-bottom: none; }
+
+  .priority-num {
+    background: var(--yellow);
+    color: var(--text);
+    width: 44px;
+    height: 44px;
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-weight: 900;
+    font-size: 0.9375rem;
+    flex-shrink: 0;
+  }
+
+  .priority-text {
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  .priority-text strong {
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  .db-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    margin-top: 16px;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-8);
+  }
+
+  .db-table th {
+    text-align: left;
+    padding: 0.75rem;
+    background: var(--surface-3);
+    border-bottom: 2px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .db-table td {
+    padding: 0.65rem 0.75rem;
+    line-height: 1.45;
+    border-bottom: 2px solid rgba(17, 17, 17, 0.08);
+  }
+
+  .db-table tr:last-child td { border-bottom: none; }
+  .db-table tr:hover td { background: #efece4; }
+
+  .tone-green { color: var(--green) !important; }
+  .tone-orange { color: var(--orange) !important; }
+  .tone-red { color: var(--red) !important; }
+  .tone-purple { color: var(--purple) !important; }
+  .tone-accent { color: var(--accent) !important; }
+
+  .value-sm {
+    font-size: 1.0625rem !important;
+    font-weight: 800;
+  }
+
+  .stat-card-highlight {
+    border-left: 8px solid var(--tone, var(--yellow));
+  }
+
+  .stat-card-highlight.tone-green { --tone: var(--green); }
+  .stat-card-highlight.tone-orange { --tone: var(--orange); }
+  .stat-card-highlight.tone-red { --tone: var(--red); }
+  .stat-card-highlight.tone-purple { --tone: var(--purple); }
+
+  .section-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  .section-subtitle {
+    margin-bottom: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .stack-md { margin-top: 16px; }
+  .alert-spaced { margin-top: 24px; }
+
+  .badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-2);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .badge-core,
+  .badge-relation,
+  .badge-template,
+  .badge-tracking,
+  .badge-extraction {
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .alert,
+  .info {
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-8);
+    padding: 16px 20px;
+    margin: 16px 0;
+    font-size: 0.9375rem;
+    color: var(--text);
+  }
+
+  .alert { background: #fff1ec; }
+  .info { background: #f4f2ff; }
+
+  .file-ref {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--text);
+    background: var(--surface-3);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-2);
+    padding: 4px 8px;
+  }
+
+  .skip-link {
+    position: absolute;
+    top: -100%;
+    left: 24px;
+    background: var(--yellow);
+    color: var(--text);
+    padding: 12px 16px;
+    font-weight: 800;
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-4);
+    z-index: 100;
+    text-decoration: none;
+  }
+
+  .skip-link:focus { top: 0; }
+
+  :where(button, a, [role='tab']):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+
+  code {
+    display: inline-block;
+    background: var(--surface-3);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-2);
+    padding: 4px 8px;
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+  }
+
+  .diagram strong { font-weight: 900; }
+
+  @media (max-width: 980px) {
+    body {
+      padding: 16px;
+      background-size: 24px 24px;
+    }
+
+    header,
+    .diagram {
+      padding: 24px;
+    }
+
+    .hero-grid {
+      grid-template-columns: 1fr;
+    }
+
+    nav {
+      top: 16px;
+      margin-top: 16px;
+      padding: 12px;
+    }
+
+    nav button {
+      font-size: 0.8125rem;
+      padding: 10px 12px;
+    }
+
+    .diagram::before {
+      width: 96px;
+      height: 16px;
+      left: 16px;
+      top: -16px;
+    }
+
+    .gap-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .priority-item {
+      flex-direction: column;
+    }
+
+    .db-table {
+      display: block;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+  }
+
+  @media (max-width: 720px) {
+    nav {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      overflow: visible;
+    }
+
+    nav button {
+      width: 100%;
+      white-space: normal;
+    }
+
+    nav button:last-child {
+      grid-column: 1 / -1;
+    }
+
+    .hero-grid {
+      gap: 16px;
+    }
+
+    .hero-tags {
+      gap: 8px;
+    }
+
+    header h1 {
+      font-size: clamp(1.75rem, 11vw, 2.75rem);
+      max-width: 100%;
+    }
+
+    .hero-summary {
+      font-size: 1rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    nav button { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<a href="#main-content" class="skip-link">Saltar al contenido</a>
+
+<header>
+  <div class="hero-kicker">Workout / Architecture Report</div>
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <p class="hero-eyebrow">Kettlebell Workout System</p>
+      <h1>3 sistemas, 0 fuente de verdad compartida</h1>
+      <p class="hero-summary">Informe interactivo de arquitectura para visualizar la desconexión entre <code>session create</code>, <code>generator</code> y el frontend React. El objetivo es mostrar con claridad dónde ya existe estructura reutilizable y dónde sigue habiendo duplicación de datos.</p>
+      <div class="hero-tags" aria-label="Temas principales del informe">
+        <span class="hero-tag">92 ejercicios en DB</span>
+        <span class="hero-tag">session create hardcodeado</span>
+        <span class="hero-tag">Frontend con mocks</span>
+        <span class="hero-tag">tracking aún vacío</span>
+      </div>
+    </div>
+    <aside class="hero-panel" aria-label="Resumen ejecutivo del informe">
+      <div class="hero-panel-title">Resumen rápido</div>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <span class="hero-stat-label">Sistemas</span>
+          <span class="hero-stat-value">3</span>
+        </div>
+        <div class="hero-stat">
+          <span class="hero-stat-label">Tablas</span>
+          <span class="hero-stat-value">23</span>
+        </div>
+        <div class="hero-stat">
+          <span class="hero-stat-label">Ejercicios DB</span>
+          <span class="hero-stat-value">92</span>
+        </div>
+        <div class="hero-stat">
+          <span class="hero-stat-label">Generado</span>
+          <span class="hero-stat-value">27 MAR</span>
+        </div>
+      </div>
+      <p class="hero-note">Hallazgo principal: la base de datos ya contiene suficiente estructura para convertirse en la fuente de verdad única, pero la integración entre capas sigue fragmentada.</p>
+    </aside>
+  </div>
+</header>
+
+<nav id="tabs" role="tablist" aria-label="Secciones del informe">
+  <button id="tab-overview" role="tab" class="active" data-tab="overview" aria-selected="true" aria-controls="overview">1. Vista General</button>
+  <button id="tab-session-create" role="tab" data-tab="session-create" aria-selected="false" aria-controls="session-create">2. session create</button>
+  <button id="tab-generator" role="tab" data-tab="generator" aria-selected="false" aria-controls="generator">3. generator</button>
+  <button id="tab-database" role="tab" data-tab="database" aria-selected="false" aria-controls="database">4. training.db</button>
+  <button id="tab-gaps" role="tab" data-tab="gaps" aria-selected="false" aria-controls="gaps">5. Brechas</button>
+</nav>
+
+<main id="main-content">
+
+<!-- ============================================ -->
+<!-- DIAGRAM 1: SYSTEM OVERVIEW                   -->
+<!-- ============================================ -->
+<section id="overview" class="diagram active" role="tabpanel" aria-labelledby="tab-overview" aria-label="Vista General del Sistema">
+  <div class="diagram-header">
+    <h2>Vista General del Sistema</h2>
+    <p>3 sistemas independientes que no se comunican entre sí. Cada uno tiene su propia fuente de datos y modelo.</p>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card stat-card-highlight tone-green">
+      <div class="label">Ejercicios totales (DB)</div>
+      <div class="value tone-green">92</div>
+      <div class="detail">46 grind / 11 ballistic / 22 accessory / 13 conditioning</div>
+    </div>
+    <div class="stat-card stat-card-highlight tone-orange">
+      <div class="label">Ejercicios hardcodeados (CLI)</div>
+      <div class="value tone-orange">~15</div>
+      <div class="detail">5 templates Block A + 4 accessory + 4x3 finishers</div>
+    </div>
+    <div class="stat-card stat-card-highlight tone-red">
+      <div class="label">Ejercicios frontend</div>
+      <div class="value tone-red">~9</div>
+      <div class="detail">3 días hardcodeados en mockProgram.ts</div>
+    </div>
+    <div class="stat-card stat-card-highlight tone-purple">
+      <div class="label">Tablas en training.db</div>
+      <div class="value tone-purple">23</div>
+      <div class="detail">Solo 8/92 ejercicios con mapping muscular</div>
+    </div>
+  </div>
+
+  <div class="alert">
+    <strong>Desconexión crítica:</strong> El CLI <code>session create</code> usa diccionarios hardcodeados en vez de consultar los 92 ejercicios en <code>training.db</code>. El frontend usa datos mock independientes. Los tres sistemas no comparten datos ni modelos.
+  </div>
+
+  <div class="mermaid-container">
+    <pre class="mermaid">
+graph TB
+    subgraph CLI1["CLI Session Builder"]
+        direction TB
+        M1["main.py<br/><small>typer CLI</small>"]
+        CS["create_session.py"]
+        SB["session_builder.py"]
+        BA["block_a.py<br/><small>5 templates hardcodeados</small>"]
+        AC["accessory.py<br/><small>4 templates hardcodeados</small>"]
+        BB["block_b.py<br/><small>4x3 finishers hardcodeados</small>"]
+        OV["obsidian_vault.py<br/><small>Render Markdown</small>"]
+        M1 --> CS --> SB
+        SB --> BA
+        SB --> AC
+        SB --> BB
+        SB --> OV
+    end
+
+    subgraph CLI2["Training Data Generator"]
+        direction TB
+        M2["cli.py<br/><small>typer CLI</small>"]
+        GEN["generator.py"]
+        DB[("training.db<br/><small>23 tablas</small>")]
+        M2 --> GEN --> DB
+    end
+
+    subgraph FE["Frontend React"]
+        direction TB
+        APP["App.tsx<br/><small>Router</small>"]
+        WP["WorkoutPage.tsx"]
+        MOCK["mockProgram.ts<br/><small>3 dias hardcodeados</small>"]
+        APP --> WP --> MOCK
+    end
+
+    CLI1 -.->|"NO conexion"| CLI2
+    CLI1 -.->|"NO conexion"| FE
+    CLI2 -.->|"NO conexion"| FE
+
+    style CLI1 fill:#fbfbf9,stroke:#111111,stroke-width:2px,color:#111111
+    style CLI2 fill:#fbfbf9,stroke:#111111,stroke-width:2px,color:#111111
+    style FE fill:#fbfbf9,stroke:#111111,stroke-width:2px,color:#111111
+    style DB fill:#fbfbf9,stroke:#111111,stroke-width:2px,color:#111111
+    </pre>
+  </div>
+</section>
+
+<!-- ============================================ -->
+<!-- DIAGRAM 2: SESSION CREATE FLOW               -->
+<!-- ============================================ -->
+<section id="session-create" class="diagram" role="tabpanel" aria-labelledby="tab-session-create" aria-label="Flujo de session create">
+  <div class="diagram-header">
+    <h2>Flujo de <code>session create</code></h2>
+    <p>Genera rutinas completas con datos hardcodeados. NO consulta training.db. Exporta a Obsidian.</p>
+  </div>
+
+  <div class="info">
+    <strong>Comando:</strong> <span class="file-ref">python main.py session create "Mi Rutina" --day-type practice --emphasis legs</span><br>
+    <strong>Entry point:</strong> <span class="file-ref">kettlebell/scripts/cli/main.py:39</span>
+  </div>
+
+  <div class="mermaid-container">
+    <pre class="mermaid">
+graph TD
+    USER["Usuario<br/>nombre, day_type, emphasis, pesos"]
+    MAIN["main.py:session_create()<br/><small>Convierte strings a enums</small>"]
+    CS["create_session.py:create_session()"]
+    SB["session_builder.py:build_session()"]
+    VW["Validacion de pesos<br/><small>pair ≤ single ≤ heavy</small>"]
+
+    BA["block_a.py:generate_block_a()"]
+    BADATA["BLOCK_A_TEMPLATES<br/><small>5 DayTypes x 4 ejercicios</small><br/><small>LINEA 9-40: diccionario hardcodeado</small>"]
+    ACC["accessory.py:generate_accessory()"]
+    ACCDATA["ACCESSORY_TEMPLATES<br/><small>4 Emphasis x 1 ejercicio</small><br/><small>LINEA 8-25: diccionario hardcodeado</small>"]
+    BB2["block_b.py:generate_block_b()"]
+    BBDATA["_get_finishers()<br/><small>4 Emphasis x 3 finishers c/u</small><br/><small>LINEA 44-143: if/elif hardcodeado</small>"]
+
+    VALID["session.validate()"]
+    MD["Output: Markdown"]
+    OBS["obsidian_vault.py<br/><small>Frontmatter + Tablas + Tags</small>"]
+
+    NODB[("training.db<br/>NO CONSULTADA")]
+
+    USER --> MAIN --> CS --> SB
+    SB --> VW
+    VW --> BA --> BADATA
+    VW --> ACC --> ACCDATA
+    VW --> BB2 --> BBDATA
+    BA --> VALID
+    ACC --> VALID
+    BB2 --> VALID
+    VALID --> MD --> OBS
+
+    NODB -.->|"Sin conexion"| SB
+
+    style BADATA fill:#fff1ec,stroke:#dc2626,stroke-width:2px,color:#111111
+    style ACCDATA fill:#fff1ec,stroke:#dc2626,stroke-width:2px,color:#111111
+    style BBDATA fill:#fff1ec,stroke:#dc2626,stroke-width:2px,color:#111111
+    style NODB fill:#fff1ec,stroke:#dc2626,stroke-dasharray: 5 5,color:#111111
+    style OBS fill:#f0fdf4,stroke:#16a34a,stroke-width:2px,color:#111111
+    </pre>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="label">DayType enum</div>
+      <div class="value value-sm tone-orange">5 valores</div>
+      <div class="detail">PRACTICE | STRENGTH | STRENGTH_ENDURANCE | WORK_CAPACITY | DAILY_WORK</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Emphasis enum</div>
+      <div class="value value-sm tone-orange">4 valores</div>
+      <div class="detail">LEGS | PULLUPS | DIPS | CORE</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Ejercicios Block A</div>
+      <div class="value value-sm tone-orange">20 combinaciones</div>
+      <div class="detail">5 day types x 4 ejercicios = 20 entradas unicas</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Output Obsidian</div>
+      <div class="value value-sm tone-green">Markdown completo</div>
+      <div class="detail">Frontmatter YAML + Tablas + Post-session form</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================ -->
+<!-- DIAGRAM 3: GENERATOR FLOW                    -->
+<!-- ============================================ -->
+<section id="generator" class="diagram" role="tabpanel" aria-labelledby="tab-generator" aria-label="Flujo de generator">
+  <div class="diagram-header">
+    <h2>Flujo de <code>generator</code></h2>
+    <p>Consulta training.db con 92 ejercicios. Genera rutinas basadas en datos reales, pero sin exportar a Obsidian.</p>
+  </div>
+
+  <div class="info">
+    <strong>Comandos:</strong> <span class="file-ref">muscle &lt;group&gt;</span> | <span class="file-ref">presets</span> | <span class="file-ref">preset &lt;name&gt;</span> | <span class="file-ref">build</span><br>
+    <strong>Entry point:</strong> <span class="file-ref">training_data/src/cli.py</span>
+  </div>
+
+  <div class="mermaid-container">
+    <pre class="mermaid">
+graph TD
+    USER["Usuario"]
+    CLI["cli.py<br/><small>typer CLI con 4 comandos</small>"]
+
+    CMD1["muscle GROUP<br/><small>Lista ejercicios por musculo</small>"]
+    CMD2["presets<br/><small>Lista workout presets</small>"]
+    CMD3["preset NAME<br/><small>Detalle de preset</small>"]
+    CMD4["build<br/><small>Genera rutina custom</small>"]
+
+    GEN["generator.py"]
+    DB[("training.db<br/><small>23 tablas, 92 ejercicios</small>")]
+
+    T1["exercises<br/><small>92 registros</small>"]
+    T2["exercise_dictionary<br/><small>95 registros</small>"]
+    T3["exercise_muscles<br/><small>8 registros</small>"]
+    T4["muscle_groups<br/><small>15 grupos</small>"]
+    T5["day_templates<br/><small>29 templates</small>"]
+    T6["workout_presets<br/><small>4 presets</small>"]
+    T7["finisher_templates<br/><small>55 templates</small>"]
+    T8["training_types<br/><small>4 tipos</small>"]
+
+    OUT["Output: Terminal tables"]
+
+    USER --> CLI
+    CLI --> CMD1 --> GEN
+    CLI --> CMD2 --> GEN
+    CLI --> CMD3 --> GEN
+    CLI --> CMD4 --> GEN
+    GEN --> DB
+    DB --> T1
+    DB --> T2
+    DB --> T3
+    DB --> T4
+    DB --> T5
+    DB --> T6
+    DB --> T7
+    DB --> T8
+    GEN --> OUT
+
+    style DB fill:#fbfbf9,stroke:#111111,stroke-width:2px,color:#111111
+    style T3 fill:#fff1ec,stroke:#dc2626,stroke-width:2px,color:#111111
+    </pre>
+  </div>
+
+  <div class="alert">
+    <strong>Dato critico:</strong> La tabla <code>exercise_muscles</code> solo tiene <strong>8 registros</strong> de los 92 ejercicios. El mapeo muscular esta casi vacio, limitando la utilidad del comando <code>muscle</code>.
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="label">Comandos disponibles</div>
+      <div class="value value-sm tone-green">4</div>
+      <div class="detail">muscle | presets | preset | build</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Workout presets</div>
+      <div class="value value-sm tone-green">4</div>
+      <div class="detail">Push Day | Pull Day | Leg Day | Full Body</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Muscle groups</div>
+      <div class="value value-sm tone-green">15</div>
+      <div class="detail">7 upper | 5 lower | 2 core | 1 full_body</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Exercise-muscle mappings</div>
+      <div class="value value-sm tone-red">8 / 92</div>
+      <div class="detail">Solo 8.7% de ejercicios tienen mapping muscular</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================ -->
+<!-- DIAGRAM 4: DATABASE SCHEMA                   -->
+<!-- ============================================ -->
+<section id="database" class="diagram" role="tabpanel" aria-labelledby="tab-database" aria-label="Schema de training.db">
+  <div class="diagram-header">
+    <h2>Schema de training.db</h2>
+    <p>23 tablas organizadas en 5 dominios. El schema esta disenado para un sistema completo, pero varias tablas estan vacias.</p>
+  </div>
+
+  <div class="mermaid-container">
+    <pre class="mermaid">
+erDiagram
+    exercises ||--o{ exercise_muscles : "has"
+    muscle_groups ||--o{ exercise_muscles : "targeted by"
+    exercises ||--o{ block_exercise_templates : "used in"
+    exercises ||--o{ finisher_templates : "used in"
+    exercises ||--o{ weight_recommendations : "has"
+    exercises ||--o{ session_sets : "logged in"
+    exercises ||--o{ session_finisher_sets : "logged in"
+    exercises ||--o{ extracted_exercises : "mapped to"
+
+    block_types ||--o{ day_block_templates : "defines"
+    day_templates ||--o{ day_block_templates : "contains"
+    day_block_templates ||--o{ block_exercise_templates : "has"
+    day_block_templates ||--o{ finisher_templates : "has"
+    week_templates ||--o{ day_templates : "contains"
+    training_types ||--o{ day_templates : "type of"
+    training_types ||--o{ weight_recommendations : "for"
+
+    training_cycles ||--o{ cycle_weeks : "has"
+    week_templates ||--o{ cycle_weeks : "uses"
+
+    reddit_sources ||--o{ extracted_sessions : "from"
+    extracted_sessions ||--o{ extracted_blocks : "has"
+    extracted_blocks ||--o{ extracted_exercises : "has"
+    extracted_sessions ||--o{ extraction_decisions : "has"
+
+    training_sessions ||--o{ session_sets : "logs"
+    training_sessions ||--o{ session_finisher_sets : "logs"
+
+    exercises {
+        int id PK
+        string name UK
+        string category "ballistic, grind, accessory, conditioning"
+        string equipment
+        string weight_type "single, double, bodyweight"
+    }
+    exercise_dictionary {
+        int id PK
+        string canonical_name UK
+        string aliases "JSON"
+        string movement_pattern
+        string primary_muscles "JSON"
+    }
+    muscle_groups {
+        int id PK
+        string name UK
+        string category "upper, lower, core, full_body"
+    }
+    exercise_muscles {
+        int id PK
+        int exercise_id FK
+        int muscle_group_id FK
+        string emphasis "primary, secondary, tertiary"
+    }
+    workout_presets {
+        int id PK
+        string name UK
+        string goal "strength, hypertrophy, endurance, technique, fat_loss"
+        int block_a_rounds
+        int block_a_rest_seconds
+        int block_b_finishers
+    }
+    training_types {
+        int id PK
+        string name UK
+        int rest_between_rounds_seconds
+    }
+    week_templates {
+        int id PK
+        string name UK
+    }
+    day_templates {
+        int id PK
+        int week_template_id FK
+        int day_number
+        string day_type "work, rest"
+        int training_type_id FK
+    }
+    </pre>
+  </div>
+
+  <table class="db-table">
+    <thead>
+      <tr>
+        <th>Tabla</th>
+        <th>Registros</th>
+        <th>Dominio</th>
+        <th>Columnas</th>
+        <th>FKs hacia</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>exercises</strong></td><td>92</td><td><span class="badge badge-core">Core</span></td><td>8</td><td>-</td></tr>
+      <tr><td><strong>exercise_dictionary</strong></td><td>95</td><td><span class="badge badge-core">Core</span></td><td>9</td><td>-</td></tr>
+      <tr><td>exercise_muscles</td><td class="tone-red">8</td><td><span class="badge badge-relation">Relacion</span></td><td>4</td><td>exercises, muscle_groups</td></tr>
+      <tr><td>muscle_groups</td><td>15</td><td><span class="badge badge-core">Core</span></td><td>4</td><td>-</td></tr>
+      <tr><td>training_types</td><td>4</td><td><span class="badge badge-core">Core</span></td><td>4</td><td>-</td></tr>
+      <tr><td>block_types</td><td>3</td><td><span class="badge badge-core">Core</span></td><td>5</td><td>-</td></tr>
+      <tr><td>week_templates</td><td>7</td><td><span class="badge badge-template">Template</span></td><td>4</td><td>-</td></tr>
+      <tr><td><strong>day_templates</strong></td><td>29</td><td><span class="badge badge-template">Template</span></td><td>6</td><td>week_templates, training_types</td></tr>
+      <tr><td>day_block_templates</td><td>69</td><td><span class="badge badge-template">Template</span></td><td>5</td><td>day_templates, block_types</td></tr>
+      <tr><td><strong>block_exercise_templates</strong></td><td>109</td><td><span class="badge badge-template">Template</span></td><td>10</td><td>day_block_templates, exercises</td></tr>
+      <tr><td><strong>finisher_templates</strong></td><td>55</td><td><span class="badge badge-template">Template</span></td><td>11</td><td>day_block_templates, exercises</td></tr>
+      <tr><td>weight_recommendations</td><td>20</td><td><span class="badge badge-template">Template</span></td><td>6</td><td>exercises, training_types</td></tr>
+      <tr><td>workout_presets</td><td>4</td><td><span class="badge badge-template">Template</span></td><td>14</td><td>-</td></tr>
+      <tr><td>training_cycles</td><td class="tone-red">0</td><td><span class="badge badge-tracking">Tracking</span></td><td>7</td><td>-</td></tr>
+      <tr><td>cycle_weeks</td><td class="tone-red">0</td><td><span class="badge badge-tracking">Tracking</span></td><td>5</td><td>training_cycles, week_templates</td></tr>
+      <tr><td>training_sessions</td><td class="tone-red">0</td><td><span class="badge badge-tracking">Tracking</span></td><td>9</td><td>day_templates, week_templates</td></tr>
+      <tr><td>session_sets</td><td class="tone-red">0</td><td><span class="badge badge-tracking">Tracking</span></td><td>12</td><td>training_sessions, block_types, exercises</td></tr>
+      <tr><td>session_finisher_sets</td><td class="tone-red">0</td><td><span class="badge badge-tracking">Tracking</span></td><td>10</td><td>training_sessions, exercises</td></tr>
+      <tr><td>reddit_sources</td><td>3</td><td><span class="badge badge-extraction">Extraccion</span></td><td>10</td><td>-</td></tr>
+      <tr><td>extracted_sessions</td><td>3</td><td><span class="badge badge-extraction">Extraccion</span></td><td>20</td><td>reddit_sources, day_templates, week_templates</td></tr>
+      <tr><td>extracted_blocks</td><td>18</td><td><span class="badge badge-extraction">Extraccion</span></td><td>14</td><td>extracted_sessions, block_types</td></tr>
+      <tr><td>extracted_exercises</td><td>38</td><td><span class="badge badge-extraction">Extraccion</span></td><td>21</td><td>extracted_sessions, extracted_blocks, exercises</td></tr>
+      <tr><td>extraction_decisions</td><td class="tone-red">0</td><td><span class="badge badge-extraction">Extraccion</span></td><td>8</td><td>extracted_sessions</td></tr>
+    </tbody>
+  </table>
+
+  <div class="alert alert-spaced">
+    <strong>5 tablas vacias:</strong> training_cycles, cycle_weeks, training_sessions, session_sets, session_finisher_sets, extraction_decisions. El sistema de tracking de entrenamiento existe en schema pero no tiene datos.
+  </div>
+</section>
+
+<!-- ============================================ -->
+<!-- DIAGRAM 5: GAPS AND OPPORTUNITIES            -->
+<!-- ============================================ -->
+<section id="gaps" class="diagram" role="tabpanel" aria-labelledby="tab-gaps" aria-label="Brechas y Oportunidades">
+  <div class="diagram-header">
+    <h2>Brechas y Oportunidades</h2>
+    <p>Mapa concreto de datos que existen, datos que faltan, y prioridad de integracion.</p>
+  </div>
+
+  <div class="gap-grid">
+    <!-- session create -->
+    <div class="gap-card">
+      <h3><span class="section-icon tone-orange">&#9632;</span> CLI session create</h3>
+      <div class="exists">
+        <h4 class="section-subtitle tone-green">DATOS QUE EXISTEN</h4>
+        <ul>
+          <li>5 DayType con templates completos</li>
+          <li>4 Emphasis con finishers asignados</li>
+          <li>Validacion de progresion de pesos</li>
+          <li>Export completo a Obsidian (frontmatter + tablas + tags)</li>
+          <li>Generacion de rutina completa en 1 comando</li>
+        </ul>
+      </div>
+      <div class="missing stack-md">
+        <h4 class="section-subtitle tone-red">DATOS QUE FALTAN</h4>
+        <ul>
+          <li>Acceso a los 92 ejercicios de la DB</li>
+          <li>Consulta a workout_presets (ya existen 4)</li>
+          <li>Seleccion dinamica basada en muscle groups</li>
+          <li>Conexion con block_exercise_templates (109 templates)</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- generator -->
+    <div class="gap-card">
+      <h3><span class="section-icon tone-green">&#9632;</span> Training Data Generator</h3>
+      <div class="exists">
+        <h4 class="section-subtitle tone-green">DATOS QUE EXISTEN</h4>
+        <ul>
+          <li>92 ejercicios catalogados con categoria y equipo</li>
+          <li>95 entradas en exercise_dictionary (canonical names)</li>
+          <li>4 workout presets completos</li>
+          <li>29 day templates con bloques asignados</li>
+          <li>109 block exercise templates</li>
+          <li>55 finisher templates</li>
+        </ul>
+      </div>
+      <div class="missing stack-md">
+        <h4 class="section-subtitle tone-red">DATOS QUE FALTAN</h4>
+        <ul>
+          <li>Export a Obsidian/Markdown</li>
+          <li>Validacion de progresion de pesos</li>
+          <li>Generacion de Session completa (solo build parcial)</li>
+          <li>8/92 exercise_muscles mappings (91% vacio)</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- frontend -->
+    <div class="gap-card">
+      <h3><span class="section-icon tone-accent">&#9632;</span> Frontend React</h3>
+      <div class="exists">
+        <h4 class="section-subtitle tone-green">DATOS QUE EXISTEN</h4>
+        <ul>
+          <li>3 dias de workout hardcodeados</li>
+          <li>Tipos TypeScript definidos (WorkoutDay, WorkoutBlock, etc.)</li>
+          <li>UI componentes listos (tabs, hero, exercise list)</li>
+          <li>5 rutas configuradas (dashboard, workout, cycles, metrics, library)</li>
+        </ul>
+      </div>
+      <div class="missing stack-md">
+        <h4 class="section-subtitle tone-red">DATOS QUE FALTAN</h4>
+        <ul>
+          <li>API layer para consumir datos reales</li>
+          <li>Conexion con training.db o generator CLI</li>
+          <li>Datos dinamicos (actualmente todo hardcodeado)</li>
+          <li>Endpoint para session create desde UI</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- data model mismatch -->
+    <div class="gap-card">
+      <h3><span class="section-icon tone-purple">&#9632;</span> Desalineacion de Modelos</h3>
+      <div class="exists">
+        <h4 class="section-subtitle tone-green">MAPEO ACTUAL</h4>
+        <ul>
+          <li><strong>DayType</strong> (Python) &harr; <strong>training_types</strong> (DB) &harr; <strong>WorkoutDay</strong> (TS)</li>
+          <li><strong>Emphasis</strong> (Python) &harr; <strong>finisher_templates.emphasis</strong> (DB)</li>
+          <li><strong>Session</strong> (Python) &harr; <strong>training_sessions</strong> (DB, vacia)</li>
+          <li><strong>Block</strong> (Python) &harr; <strong>day_block_templates</strong> (DB)</li>
+        </ul>
+      </div>
+      <div class="missing stack-md">
+        <h4 class="section-subtitle tone-red">CONFLICTOS</h4>
+        <ul>
+          <li>5 DayTypes en Python vs 4 training_types en DB</li>
+          <li>STRENGTH_ENDURANCE/WORK_CAPACITY no tienen tipo DB</li>
+          <li>Frontend no usa DayType, usa label personalizado</li>
+          <li>Ningun esquema de serializacion compartido</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="priority-list">
+    <h3>Prioridad de Integracion</h3>
+    <div class="priority-item">
+      <div class="priority-num">1</div>
+      <div class="priority-text">
+        <strong>session create &rarr; consultar training.db</strong><br>
+        Elimina la duplicacion de datos. Reemplazar diccionarios hardcodeados por queries a exercises + block_exercise_templates. Impacto: de ~15 a 92 ejercicios disponibles.
+      </div>
+    </div>
+    <div class="priority-item">
+      <div class="priority-num">2</div>
+      <div class="priority-text">
+        <strong>Llenar exercise_muscles</strong><br>
+        Solo 8/92 ejercicios tienen mapping muscular. Sin esto, el comando <code>muscle</code> del generator es casi inutil. Los datos estan en exercise_dictionary.primary_muscles (JSON) pero no normalizados.
+      </div>
+    </div>
+    <div class="priority-item">
+      <div class="priority-num">3</div>
+      <div class="priority-text">
+        <strong>generator &rarr; generar Session completa</strong><br>
+        El generator tiene los datos (presets, templates) pero no genera una Session como el CLI. Unificar la logica de build para producir el mismo output.
+      </div>
+    </div>
+    <div class="priority-item">
+      <div class="priority-num">4</div>
+      <div class="priority-text">
+        <strong>Unificar enums DayType</strong><br>
+        Python tiene 5 DayTypes, la DB tiene 4 training_types. Agregar el tipo faltante en DB o alinear los valores para que el mapeo sea 1:1.
+      </div>
+    </div>
+    <div class="priority-item">
+      <div class="priority-num">5</div>
+      <div class="priority-text">
+        <strong>Frontend &rarr; API layer</strong><br>
+        Reemplazar mockProgram.ts con fetch a una API que consulte training.db. Las tablas training_sessions y session_sets estan vacias pero listas para recibir datos de logging.
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+// Initialize Mermaid (do NOT use startOnLoad)
+if (typeof mermaid === 'undefined') {
+  document.querySelectorAll('.mermaid-container').forEach(c => {
+    c.innerHTML = '<div style="padding:2rem;color:#111;background:#ffd2c7;border:2px solid #111;box-shadow:8px 8px 0 #111"><strong>Error: Mermaid library failed to load.</strong><br>Check your internet connection and reload.</div>';
+  });
+}
+mermaid.initialize({
+  startOnLoad: false,
+  securityLevel: 'loose',
+  theme: 'base',
+  themeVariables: {
+    primaryColor: '#fdc800',
+    primaryTextColor: '#1c293c',
+    primaryBorderColor: '#111111',
+    lineColor: '#111111',
+    secondaryColor: '#e3dcff',
+    tertiaryColor: '#efece4',
+    noteBkgColor: '#ffd9cc',
+    noteTextColor: '#1c293c',
+    noteBorderColor: '#111111',
+    clusterBkg: '#efece4',
+    clusterBorder: '#111111',
+    edgeLabelBackground: '#fbfbf9',
+    fontFamily: 'Inter, "Segoe UI", sans-serif',
+    fontSize: '14px',
+  },
+  flowchart: {
+    htmlLabels: true,
+    curve: 'linear',
+    padding: 20,
+  },
+  er: {
+    useMaxWidth: true,
+  }
+});
+
+// Render ALL diagrams while they're visible, then hide non-active tabs
+async function init() {
+  try {
+    await mermaid.run();
+  } catch (e) {
+    console.error('Mermaid render error:', e);
+  }
+  // Mark all diagrams as rendered, then CSS hides non-active ones
+  document.querySelectorAll('.diagram').forEach(d => d.classList.add('rendered'));
+}
+
+// Tab navigation with keyboard support and hash-based state
+function switchTab(tabId) {
+  const tabs = document.querySelectorAll('#tabs button');
+  const panels = document.querySelectorAll('.diagram');
+  tabs.forEach(b => {
+    b.classList.remove('active');
+    b.setAttribute('aria-selected', 'false');
+  });
+  panels.forEach(d => d.classList.remove('active'));
+  const target = document.getElementById(tabId);
+  if (target) {
+    target.classList.add('active');
+    const activeBtn = document.querySelector(`#tabs button[data-tab="${tabId}"]`);
+    if (activeBtn) {
+      activeBtn.classList.add('active');
+      activeBtn.setAttribute('aria-selected', 'true');
+      activeBtn.focus();
+    }
+    history.pushState(null, '', window.location.pathname + '#' + tabId);
+  }
+}
+
+// Keyboard navigation for tabs
+document.getElementById('tabs').addEventListener('keydown', (e) => {
+  const tabs = Array.from(document.querySelectorAll('#tabs button'));
+  const currentIndex = tabs.findIndex(t => t === document.activeElement);
+  let newIndex;
+  switch (e.key) {
+    case 'ArrowRight': case 'ArrowDown':
+      newIndex = (currentIndex + 1) % tabs.length;
+      e.preventDefault();
+      break;
+    case 'ArrowLeft': case 'ArrowUp':
+      newIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+      e.preventDefault();
+      break;
+    case 'Home':
+      newIndex = 0;
+      e.preventDefault();
+      break;
+    case 'End':
+      newIndex = tabs.length - 1;
+      e.preventDefault();
+      break;
+    default: return;
+  }
+  if (newIndex !== currentIndex) {
+    switchTab(tabs[newIndex].dataset.tab);
+  }
+});
+
+// Click handlers
+document.querySelectorAll('#tabs button').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+// Deep-linking: activate tab from URL hash on load
+function initFromHash() {
+  const hash = window.location.hash.slice(1);
+  if (hash) {
+    const target = document.getElementById(hash);
+    if (target) switchTab(hash);
+  }
+}
+
+init();
+initFromHash();
+</script>
+
+</body>
+</html>
