@@ -6,7 +6,7 @@ from scripts.cli.generators.block_a import generate_block_a
 from scripts.cli.generators.block_b import generate_block_b
 from scripts.cli.models.enums import DayType, Emphasis
 from scripts.cli.models.session import ValidSession
-from scripts.cli.models.weights import PairWeight, SingleWeight, HeavyWeight
+from scripts.cli.models.weights import HeavyWeight, PairWeight, SingleWeight
 from scripts.db.connection import get_connection
 
 
@@ -60,28 +60,27 @@ def build_session(
         heavy=heavy_weight,
     )
 
-    conn = get_connection()
-
     # Construct branded types
     pw = PairWeight(pair_weight)
     sw = SingleWeight(single_weight)
     hw = HeavyWeight(heavy_weight)
 
-    # Build all blocks
-    block_a = generate_block_a(
-        conn=conn,
-        day_type=day_type,
-        pair_weight=pair_weight,
-        rounds=rounds,
-        rest_seconds=rest_seconds,
-    )
-    accessory = generate_accessory(conn=conn, emphasis=emphasis)
-    block_b = generate_block_b(
-        conn=conn,
-        emphasis=emphasis,
-        single_weight=single_weight,
-        heavy_weight=heavy_weight,
-    )
+    with get_connection() as conn:
+        # Build all blocks
+        block_a = generate_block_a(
+            conn=conn,
+            day_type=day_type,
+            pair_weight=pair_weight,
+            rounds=rounds,
+            rest_seconds=rest_seconds,
+        )
+        accessory = generate_accessory(conn=conn, emphasis=emphasis)
+        block_b = generate_block_b(
+            conn=conn,
+            emphasis=emphasis,
+            single_weight=single_weight,
+            heavy_weight=heavy_weight,
+        )
 
     # Construct validated session directly
     return ValidSession(

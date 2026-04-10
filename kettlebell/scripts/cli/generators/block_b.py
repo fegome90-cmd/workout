@@ -58,7 +58,7 @@ def _get_finishers(
     
     def fetch_fallback(pattern: str, fallback_name: str) -> str:
         ex = get_random_exercise_by_pattern(conn, pattern)
-        return ex["canonical_name"] if ex else fallback_name
+        return str(ex.get("canonical_name", fallback_name)) if ex else fallback_name
 
     match emphasis:
         case Emphasis.LEGS:
@@ -123,7 +123,7 @@ def _get_finishers(
                     "notes": f"Plano sagital - {single_weight}kg, 4 x 6 por lado",
                 },
                 {
-                    "name": f"B: Core - {fetch_fallback('core_stability', 'Core variant')}",
+                    "name": f"B: Core - {fetch_fallback('anti_rotation', 'Anti-rotation variant')}",
                     "load_kg": single_weight,
                     "notes": f"Plano transverso - {single_weight}kg, 4 x 20-30s por lado",
                 },

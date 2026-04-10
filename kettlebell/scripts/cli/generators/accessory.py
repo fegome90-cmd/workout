@@ -28,7 +28,7 @@ def generate_accessory(conn: sqlite3.Connection, emphasis: Emphasis) -> Block:
     pattern, scheme = ACCESSORY_TEMPLATES[emphasis]
     
     ex = get_random_exercise_by_pattern(conn, pattern)
-    name = ex["canonical_name"] if ex else f"Accessory {pattern.capitalize()}"
+    name = str(ex.get("canonical_name", f"Accessory {pattern.capitalize()}")) if ex else f"Accessory {pattern.capitalize()}"
 
     return Block(
         name="Accessory Exercise",

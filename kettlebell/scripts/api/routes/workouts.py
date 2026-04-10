@@ -1,9 +1,14 @@
 """Workouts router — exposes session generation via HTTP."""
 
-from fastapi import APIRouter, Query
+import logging
 
+from fastapi import APIRouter, HTTPException, Query
+
+from scripts.cli.exceptions import WeightValidationError
 from scripts.cli.generators.session_builder import build_session
 from scripts.cli.models.enums import DayType, Emphasis
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -29,22 +34,27 @@ def get_today_workout(
     All parameters are optional — sensible defaults are provided so the
     endpoint works out of the box without any query strings.
     """
-    session = build_session(
-        title="Workout of the Day",
-        day_type=day_type,
-        emphasis=emphasis,
-        pair_weight=pair_weight,
-        single_weight=single_weight,
-        heavy_weight=heavy_weight,
-    )
+    try:
+        session = build_session(
+            title="Workout of the Day",
+            day_type=day_type,
+            emphasis=emphasis,
+            pair_weight=pair_weight,
+            single_weight=single_weight,
+            heavy_weight=heavy_weight,
+        )
+    except WeightValidationError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except Exception as e:
+        logger.exception("Failed to build workout session")
+        raise HTTPException(status_code=503, detail="Service unavailable") from e
 
-    work_list = []
-    if session.block_a:
-        work_list.append(_block_to_dict(session.block_a, "HEAVY"))
-    if session.accessory:
-        work_list.append(_block_to_dict(session.accessory, "MAIN"))
-    if session.block_b:
-        work_list.append(_block_to_dict(session.block_b, "FINISHER"))
+    # ValidSession guarantees all blocks are present
+    work_list = [
+        _block_to_dict(session.block_a, "HEAVY"),
+        _block_to_dict(session.accessory, "MAIN"),
+        _block_to_dict(session.block_b, "FINISHER"),
+    ]
 
     workout_day = {
         "day": "Today",

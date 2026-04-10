@@ -9,7 +9,6 @@ sys.path.insert(0, str(scripts_path))
 from dataclasses import FrozenInstanceError
 
 from rich.console import Console
-
 from scripts.cli.banner import Command, print_welcome
 
 
@@ -20,7 +19,7 @@ class TestCommand:
         cmd = Command(command="test", description="desc")
         try:
             cmd.command = "changed"
-            assert False, "Should have raised FrozenInstanceError"
+            raise AssertionError("Should have raised FrozenInstanceError")
         except FrozenInstanceError:
             pass
 
