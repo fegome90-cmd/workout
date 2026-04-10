@@ -8,9 +8,11 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from scripts.cli.banner import VERSION, print_welcome
 from scripts.cli.console import error
 
 console = Console()
+
 
 def _parse_enum[E: Enum](value: str, enum_class: type[E], field_name: str) -> E:
     """Parse string to enum with user-friendly error."""
@@ -36,12 +38,18 @@ plan_app = typer.Typer(help="Planificación de semanas de entrenamiento")
 app.add_typer(plan_app, name="plan")
 
 
+@app.callback(invoke_without_command=True)
+def main_callback(ctx: typer.Context) -> None:
+    """Show welcome screen when no subcommand is provided."""
+    if ctx.invoked_subcommand is None:
+        print_welcome(console)
+        ctx.exit()
+
+
 @session_app.command("create")
 def session_create(
     title: Annotated[str, typer.Argument(help="Título visible de la rutina.")],
-    day_type: Annotated[
-        str, typer.Option("--day-type", "-d", help="Tipo de sesión.")
-    ] = "practice",
+    day_type: Annotated[str, typer.Option("--day-type", "-d", help="Tipo de sesión.")] = "practice",
     emphasis: Annotated[
         str, typer.Option("--emphasis", "-e", help="Sesgo principal del día.")
     ] = "legs",
@@ -71,9 +79,7 @@ def session_create(
     vault: Annotated[
         bool, typer.Option("--vault", "-v", help="Usar formato Obsidian vault.")
     ] = False,
-    vault_pos: Annotated[
-        str, typer.Option("--vault-pos", help="Posición 'semana:dia'.")
-    ] = "1:1",
+    vault_pos: Annotated[str, typer.Option("--vault-pos", help="Posición 'semana:dia'.")] = "1:1",
     preview: Annotated[
         bool,
         typer.Option("--preview", "-p", help="Mostrar vista previa sin guardar."),
@@ -108,9 +114,7 @@ def session_create(
 
 @session_app.command("list")
 def session_list(
-    path: Annotated[
-        Path, typer.Option("--path", "-p", help="Directorio a buscar.")
-    ] = Path("."),
+    path: Annotated[Path, typer.Option("--path", "-p", help="Directorio a buscar.")] = Path("."),
     limit: Annotated[
         int,
         typer.Option("--limit", "-n", help="Número máximo de sesiones a mostrar."),
@@ -216,15 +220,13 @@ def plan_week(
         filename.write_text(markdown, encoding="utf-8")
         console.print(f"[green]✓[/green] {filename}")
 
-    console.print(
-        f"\n[green]✅ Semana {week_number} creada con {len(sessions)} sesiones[/green]"
-    )
+    console.print(f"\n[green]✅ Semana {week_number} creada con {len(sessions)} sesiones[/green]")
 
 
 @app.command()
 def version() -> None:
     """Mostrar versión del CLI."""
-    console.print("[bold]kettlebell-tracker[/bold] v0.2.0")
+    console.print(f"[bold]kettlebell-tracker[/bold] v{VERSION}")
 
 
 if __name__ == "__main__":
