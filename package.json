@@ -1,0 +1,7 @@
+{
+  "name": "workout-reviewctl-tools",
+  "private": true,
+  "scripts": {
+    "lint:biome": "cd kettlebell && npx biome check src/"
+  }
+}
