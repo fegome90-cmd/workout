@@ -10,7 +10,8 @@ sys.path.insert(0, str(scripts_path))
 import pytest  # noqa: E402
 from scripts.cli.generators.session_builder import build_session  # noqa: E402
 from scripts.cli.models.enums import DayType, Emphasis  # noqa: E402
-from scripts.cli.models.session import Session  # noqa: E402
+from scripts.cli.models.session import Session, ValidSession  # noqa: E402
+from scripts.cli.models.weights import PairWeight, SingleWeight, HeavyWeight  # noqa: E402
 
 
 class TestSessionBuilder:
@@ -27,7 +28,7 @@ class TestSessionBuilder:
             heavy_weight=32,
         )
 
-        assert isinstance(session, Session)
+        assert isinstance(session, ValidSession)
         assert session.title == "Test Session"
         assert session.day_type == DayType.PRACTICE
         assert session.emphasis == Emphasis.CORE
@@ -46,7 +47,6 @@ class TestSessionBuilder:
         assert session.block_a is not None
         assert session.accessory is not None
         assert session.block_b is not None
-        assert session.is_complete()
 
     def test_build_session_validates_weights(self):
         """Session must store correct weights."""
@@ -130,7 +130,9 @@ class TestSessionBuilder:
                 single_weight=24,
                 heavy_weight=32,
             )
-            assert session.is_complete(), f"Session for {day_type.value} should be complete"
+            # ValidSession is always complete — no need to check
+            assert session.block_a is not None
+            assert session.block_b is not None
 
     def test_build_session_all_emphasis(self):
         """All Emphasis values should generate valid sessions."""
@@ -143,7 +145,9 @@ class TestSessionBuilder:
                 single_weight=24,
                 heavy_weight=32,
             )
-            assert session.is_complete(), f"Session for {emphasis.value} should be complete"
+            # ValidSession is always complete — no need to check
+            assert session.block_a is not None
+            assert session.block_b is not None
 
 
 class TestSessionValidation:
@@ -155,9 +159,9 @@ class TestSessionValidation:
             title="Test",
             day_type=DayType.PRACTICE,
             emphasis=Emphasis.CORE,
-            pair_weight=20,
-            single_weight=24,
-            heavy_weight=32,
+            pair_weight=PairWeight(20),
+            single_weight=SingleWeight(24),
+            heavy_weight=HeavyWeight(32),
         )
 
         with pytest.raises(ValueError, match="Block A is required"):
@@ -169,9 +173,9 @@ class TestSessionValidation:
             title="Test",
             day_type=DayType.PRACTICE,
             emphasis=Emphasis.CORE,
-            pair_weight=20,
-            single_weight=24,
-            heavy_weight=32,
+            pair_weight=PairWeight(20),
+            single_weight=SingleWeight(24),
+            heavy_weight=HeavyWeight(32),
             block_a=None,  # Will be set but with wrong count
         )
 

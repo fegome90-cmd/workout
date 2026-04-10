@@ -11,6 +11,7 @@ sys.path.insert(0, str(scripts_path))
 
 from scripts.cli.models.enums import DayType, Emphasis  # noqa: E402
 from scripts.cli.models.session import Session  # noqa: E402
+from scripts.cli.models.weights import PairWeight, SingleWeight, HeavyWeight  # noqa: E402
 
 
 # Factory for creating test sessions
@@ -31,9 +32,9 @@ def session_factory():
             title=title,
             day_type=day_type,
             emphasis=emphasis,
-            pair_weight=pair_weight,
-            single_weight=single_weight,
-            heavy_weight=heavy_weight,
+            pair_weight=PairWeight(pair_weight),
+            single_weight=SingleWeight(single_weight),
+            heavy_weight=HeavyWeight(heavy_weight),
         )
 
     return _create_session
@@ -46,9 +47,9 @@ def sample_practice_session() -> Session:
         title="Test Practice Session",
         day_type=DayType.PRACTICE,
         emphasis=Emphasis.CORE,
-        pair_weight=20,
-        single_weight=24,
-        heavy_weight=32,
+        pair_weight=PairWeight(20),
+        single_weight=SingleWeight(24),
+        heavy_weight=HeavyWeight(32),
     )
 
 
@@ -59,9 +60,9 @@ def sample_strength_session() -> Session:
         title="Test Strength Session",
         day_type=DayType.STRENGTH,
         emphasis=Emphasis.LEGS,
-        pair_weight=24,
-        single_weight=28,
-        heavy_weight=40,
+        pair_weight=PairWeight(24),
+        single_weight=SingleWeight(28),
+        heavy_weight=HeavyWeight(40),
     )
 
 
